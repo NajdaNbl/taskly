@@ -1,0 +1,150 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import iconArrowLeft from '../assets/icon-arrow-left.svg';
+import TaskListCard from '../components/TaskListCard';
+import { useTasks } from '../context/useTasks';
+import { getTodayParts } from '../utils/calendarDates';
+
+const FILTER_PILLS = [
+  { id: 'all', label: 'Semua' },
+  { id: 'today', label: 'Hari Ini' },
+  { id: 'week', label: 'Minggu Ini' },
+  { id: 'overdue', label: 'Terlambat' },
+];
+
+export default function SemuaTugasPage() {
+  const { tasks, openAddTask } = useTasks();
+  const navigate = useNavigate();
+  const [activeFilter, setActiveFilter] = useState('all');
+
+  const todayDayNum = useMemo(() => getTodayParts().day, []);
+
+  const filteredTasks = useMemo(() => {
+    if (activeFilter === 'today') {
+      return tasks.filter((t) => Number(t.dayDate) === todayDayNum);
+    }
+    if (activeFilter === 'overdue') {
+      return tasks.filter((t) => t.status === 'overdue');
+    }
+    if (activeFilter === 'week') {
+      return tasks.filter(
+        (t) => Number(t.dayDate) >= todayDayNum - 1 && Number(t.dayDate) <= todayDayNum + 5,
+      );
+    }
+    return tasks;
+  }, [tasks, activeFilter, todayDayNum]);
+
+  const sections = useMemo(() => {
+    const todayItems = filteredTasks.filter((t) => Number(t.dayDate) === todayDayNum);
+    const upcomingItems = filteredTasks.filter((t) => Number(t.dayDate) > todayDayNum);
+    const pastItems = filteredTasks.filter((t) => Number(t.dayDate) < todayDayNum);
+
+    const grouped = [];
+    if (todayItems.length > 0) {
+      grouped.push({ key: 'today', heading: 'HARI INI', items: todayItems });
+    }
+    if (upcomingItems.length > 0) {
+      grouped.push({ key: 'upcoming', heading: 'MENDATANG', items: upcomingItems });
+    }
+    if (pastItems.length > 0) {
+      grouped.push({ key: 'past', heading: 'SEBELUMNYA', items: pastItems });
+    }
+    return grouped;
+  }, [filteredTasks, todayDayNum]);
+
+  return (
+    <div className="flex h-full min-h-0 w-full flex-col bg-white">
+      <div className="shrink-0 bg-white">
+        <div className="flex w-full items-center justify-between bg-white px-[24px] py-[10px]">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Kembali"
+            className="relative flex h-[36px] w-[28px] shrink-0 cursor-pointer items-center justify-start"
+          >
+            <span className="flex size-[36px] -translate-x-[8px] items-center justify-center rounded-full transition-colors hover:bg-[#f8fafc]">
+              <img src={iconArrowLeft} alt="" className="block size-[20px]" />
+            </span>
+          </button>
+
+          <h1 className="font-montserrat text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#0f172a]">
+            Semua Tugas
+          </h1>
+
+          <div className="h-[36px] w-[28px] shrink-0" aria-hidden="true" />
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Filter tugas"
+          className="flex h-[54px] w-full items-center gap-[10px] overflow-x-auto bg-white px-[24px] no-scrollbar"
+        >
+          {FILTER_PILLS.map((pill) => {
+            const isActive = activeFilter === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveFilter(pill.id)}
+                className={`shrink-0 cursor-pointer rounded-full font-montserrat text-[12px] font-semibold leading-[16px] whitespace-nowrap transition-all ${
+                  isActive
+                    ? 'bg-[#0fa968] px-[20px] py-[8px] text-white shadow-[0px_4px_6px_-1px_rgba(15,169,104,0.2),0px_2px_4px_-2px_rgba(15,169,104,0.2)]'
+                    : 'border border-[#f1f5f9] bg-white px-[21px] py-[9px] text-[#64748b] drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] hover:text-[#0f172a]'
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-[24px] overflow-y-auto px-[24px] pt-[8px] pb-[24px] no-scrollbar">
+        {sections.length === 0 ? (
+          <div className="flex flex-col items-center gap-[10px] rounded-[20px] border border-[#d1fae5] bg-[#ecfdf5]/60 p-[24px] text-center">
+            <p className="font-montserrat text-[14px] font-bold text-[#0f172a]">
+              {tasks.length === 0
+                ? 'Belum ada tugas'
+                : 'Tidak ada tugas di filter ini'}
+            </p>
+            <p className="font-jakarta text-[12px] text-[#64748b]">
+              {tasks.length === 0
+                ? 'Tambahkan tugas pertamamu untuk mulai menyusun jadwal belajarmu.'
+                : 'Coba pilih filter lain atau tambahkan tugas baru.'}
+            </p>
+            <button
+              type="button"
+              onClick={openAddTask}
+              className="mt-[2px] cursor-pointer rounded-full bg-[#0fa968] px-[18px] py-[9px] font-montserrat text-[12px] font-semibold text-white shadow-[0px_4px_12px_rgba(15,169,104,0.3)] transition-transform active:scale-95"
+            >
+              {tasks.length === 0 ? 'Tambah tugas pertama' : 'Tambah tugas'}
+            </button>
+          </div>
+        ) : (
+          sections.map((section) => (
+            <section
+              key={section.key}
+              aria-label={section.heading}
+              className="flex w-full flex-col gap-[12px]"
+            >
+              <h2 className="pl-[4px] font-montserrat text-[12px] font-bold leading-[16px] tracking-[0.6px] uppercase text-[#94a3b8]">
+                {section.heading}
+              </h2>
+              <div className="flex w-full flex-col gap-[12px]">
+                {section.items.map((task) => (
+                  <TaskListCard
+                    key={task.id}
+                    task={task}
+                    onAdvanceSubtask={(t) => navigate(`/tugas/${t.id}`)}
+                  />
+                ))}
+              </div>
+            </section>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

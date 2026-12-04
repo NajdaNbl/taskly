@@ -1,0 +1,396 @@
+import { useMemo, useState } from 'react';
+import iconScheduleHeaderCal from '../assets/icon-schedule-header-cal.svg';
+import iconStepperLeft from '../assets/icon-stepper-left.svg';
+import iconStepperRight from '../assets/icon-stepper-right.svg';
+import {
+  formatScheduleDateLabel,
+  formatTimeRangeLabel,
+  getDefaultSchedule,
+  getDeviceTimezoneLabel,
+  MONTH_NAMES_ID,
+  pad2,
+  toIsoDateKey,
+  toScheduleIso,
+} from '../utils/calendarDates';
+
+const MINI_WEEKDAYS = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
+
+function TimeDigitBox({ value, max, label, onChange }) {
+  const [draft, setDraft] = useState(null);
+
+  const displayValue = draft !== null ? draft : pad2(value);
+
+  const commitValue = (raw) => {
+    const parsed = parseInt(raw, 10);
+    if (Number.isNaN(parsed)) {
+      setDraft(null);
+      return;
+    }
+    const clamped = Math.max(0, Math.min(max, parsed));
+    onChange(clamped);
+    setDraft(null);
+  };
+
+  const step = (delta) => {
+    setDraft(null);
+    const next = (value + delta + (max + 1)) % (max + 1);
+    onChange(next);
+  };
+
+  return (
+    <div className="relative flex h-[62px] w-[80px] flex-col items-center justify-center rounded-[12px] border border-[rgba(226,232,240,0.8)] bg-white">
+      <button
+        type="button"
+        onClick={() => step(1)}
+        aria-label={`Tambah ${label}`}
+        className="absolute top-[2px] right-[4px] cursor-pointer px-[3px] text-[8px] leading-none text-[#94a3b8] hover:text-[#059669]"
+      >
+        ▲
+      </button>
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={2}
+        aria-label={label}
+        value={displayValue}
+        onFocus={(e) => {
+          setDraft(pad2(value));
+          e.target.select();
+        }}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+          setDraft(digits);
+          if (digits !== '') {
+            const parsed = parseInt(digits, 10);
+            if (!Number.isNaN(parsed) && parsed <= max) {
+              onChange(parsed);
+            }
+          }
+        }}
+        onBlur={(e) => commitValue(e.target.value)}
+        className="w-[46px] bg-transparent text-center font-jakarta text-[22px] font-bold leading-[28px] text-[#1e293b] outline-none"
+      />
+      <span className="font-jakarta text-[9px] font-normal leading-[14px] text-[#64748b]">
+        {label}
+      </span>
+      <button
+        type="button"
+        onClick={() => step(-1)}
+        aria-label={`Kurangi ${label}`}
+        className="absolute right-[4px] bottom-[2px] cursor-pointer px-[3px] text-[8px] leading-none text-[#94a3b8] hover:text-[#059669]"
+      >
+        ▼
+      </button>
+    </div>
+  );
+}
+
+export default function SchedulePickerModal({
+  initialSchedule,
+  onClose,
+  onSave,
+}) {
+  const defaults = useMemo(
+    () => initialSchedule || getDefaultSchedule(),
+    [initialSchedule],
+  );
+
+  const [year, setYear] = useState(defaults.year);
+  const [monthIndex, setMonthIndex] = useState(defaults.monthIndex);
+  const [day, setDay] = useState(defaults.day);
+  const [startHour, setStartHour] = useState(defaults.startHour);
+  const [startMinute, setStartMinute] = useState(defaults.startMinute);
+  const [endHour, setEndHour] = useState(defaults.endHour);
+  const [endMinute, setEndMinute] = useState(defaults.endMinute);
+
+  const [showMiniCalendar, setShowMiniCalendar] = useState(false);
+  const [calYear, setCalYear] = useState(defaults.year);
+  const [calMonth, setCalMonth] = useState(defaults.monthIndex);
+
+  const timezoneLabel = useMemo(() => getDeviceTimezoneLabel(), []);
+
+  const startTotal = startHour * 60 + startMinute;
+  const endTotal = endHour * 60 + endMinute;
+  const isTimeValid = startTotal < endTotal;
+
+  const stepDay = (delta) => {
+    const dt = new Date(year, monthIndex, day + delta);
+    setYear(dt.getFullYear());
+    setMonthIndex(dt.getMonth());
+    setDay(dt.getDate());
+    setCalYear(dt.getFullYear());
+    setCalMonth(dt.getMonth());
+  };
+
+  const stepCalMonth = (delta) => {
+    const dt = new Date(calYear, calMonth + delta, 1);
+    setCalYear(dt.getFullYear());
+    setCalMonth(dt.getMonth());
+  };
+
+  const miniCells = useMemo(() => {
+    const firstDow = new Date(calYear, calMonth, 1).getDay();
+    const totalDays = new Date(calYear, calMonth + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < firstDow; i += 1) cells.push(null);
+    for (let d = 1; d <= totalDays; d += 1) cells.push(d);
+    return cells;
+  }, [calYear, calMonth]);
+
+  const handleConfirm = () => {
+    if (!isTimeValid) return;
+    onSave({
+      year,
+      monthIndex,
+      day,
+      dayDate: String(day),
+      fullDate: toIsoDateKey(year, monthIndex, day),
+      startHour,
+      startMinute,
+      endHour,
+      endMinute,
+      timeLabel: formatTimeRangeLabel(startHour, startMinute, endHour, endMinute),
+      startIso: toScheduleIso(year, monthIndex, day, startHour, startMinute),
+      endIso: toScheduleIso(year, monthIndex, day, endHour, endMinute),
+    });
+  };
+
+  return (
+    <div
+      className="fixed inset-y-0 left-1/2 z-50 flex w-full max-w-[393px] -translate-x-1/2 items-center justify-center px-[20px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="atur-jadwal-title"
+    >
+      <div
+        className="absolute inset-0 bg-[rgba(15,23,42,0.5)]"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 flex w-full max-w-[328px] flex-col overflow-hidden rounded-[28px] border border-white/60 bg-[rgba(255,255,255,0.96)] shadow-[0px_20px_45px_-10px_rgba(0,0,0,0.22),0px_0px_1px_1px_rgba(0,0,0,0.05)] backdrop-blur-[24px]"
+      >
+        {/* Dialog Header */}
+        <div className="flex flex-col items-center gap-[2px] px-[20px] pt-[20px] pb-[12px]">
+          <div className="flex size-[36px] items-center justify-center rounded-full bg-[#ecfdf5]">
+            <img
+              src={iconScheduleHeaderCal}
+              alt=""
+              className="block size-[16px]"
+            />
+          </div>
+          <h2
+            id="atur-jadwal-title"
+            className="pt-[6px] text-center font-jakarta text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#0f172a]"
+          >
+            Atur Jadwal
+          </h2>
+          <p className="text-center font-jakarta text-[12px] font-medium leading-[16px] text-[#94a3b8]">
+            Tentukan tanggal &amp; waktu pengerjaan
+          </p>
+        </div>
+
+        {/* Dialog Body */}
+        <div className="flex max-h-[65dvh] flex-col gap-[12px] overflow-y-auto px-[20px] pb-[16px] no-scrollbar">
+          {/* 1. Tanggal Picker Card */}
+          <div className="flex flex-col gap-[8px] rounded-[16px] border border-[#f1f5f9] bg-[#f8fafc] p-[13px]">
+            <div className="flex items-center justify-between">
+              <span className="font-jakarta text-[10px] font-bold leading-[15px] tracking-[0.5px] uppercase text-[#94a3b8]">
+                TANGGAL
+              </span>
+              <span className="font-jakarta text-[11px] font-bold leading-[16.5px] text-[#059669]">
+                {MONTH_NAMES_ID[monthIndex]} {year}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-[8px] rounded-[12px] border border-[rgba(226,232,240,0.8)] bg-white p-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setCalYear(year);
+                  setCalMonth(monthIndex);
+                  setShowMiniCalendar((prev) => !prev);
+                }}
+                aria-expanded={showMiniCalendar}
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-[10px] text-left"
+              >
+                <span className="flex size-[32px] shrink-0 items-center justify-center rounded-[8px] bg-[#ecfdf5] font-jakarta text-[12px] font-bold leading-[16px] text-[#059669]">
+                  {day}
+                </span>
+                <span className="truncate font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
+                  {formatScheduleDateLabel(year, monthIndex, day)}
+                </span>
+              </button>
+
+              <div className="flex shrink-0 items-center gap-[4px]">
+                <button
+                  type="button"
+                  onClick={() => stepDay(-1)}
+                  aria-label="Tanggal sebelumnya"
+                  className="flex size-[28px] cursor-pointer items-center justify-center rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] hover:bg-[#f1f5f9]"
+                >
+                  <img src={iconStepperLeft} alt="" className="block size-[14px]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepDay(1)}
+                  aria-label="Tanggal berikutnya"
+                  className="flex size-[28px] cursor-pointer items-center justify-center rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] hover:bg-[#f1f5f9]"
+                >
+                  <img src={iconStepperRight} alt="" className="block size-[14px]" />
+                </button>
+              </div>
+            </div>
+
+            {showMiniCalendar && (
+              <div className="mt-[2px] flex flex-col gap-[8px] rounded-[12px] border border-[#e2e8f0] bg-white p-[10px]">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => stepCalMonth(-1)}
+                    aria-label="Bulan kalender sebelumnya"
+                    className="flex size-[24px] cursor-pointer items-center justify-center rounded-[6px] hover:bg-[#f1f5f9]"
+                  >
+                    <img src={iconStepperLeft} alt="" className="block size-[12px]" />
+                  </button>
+                  <span className="font-jakarta text-[11px] font-bold text-[#0f172a]">
+                    {MONTH_NAMES_ID[calMonth]} {calYear}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => stepCalMonth(1)}
+                    aria-label="Bulan kalender berikutnya"
+                    className="flex size-[24px] cursor-pointer items-center justify-center rounded-[6px] hover:bg-[#f1f5f9]"
+                  >
+                    <img src={iconStepperRight} alt="" className="block size-[12px]" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-7 text-center">
+                  {MINI_WEEKDAYS.map((w, idx) => (
+                    <span
+                      key={idx}
+                      className="font-jakarta text-[10px] font-semibold text-[#94a3b8]"
+                    >
+                      {w}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-y-[2px]">
+                  {miniCells.map((cellDay, idx) => {
+                    if (!cellDay) return <div key={`e-${idx}`} className="h-[26px]" />;
+                    const selected =
+                      cellDay === day && calMonth === monthIndex && calYear === year;
+                    return (
+                      <button
+                        key={cellDay}
+                        type="button"
+                        onClick={() => {
+                          setYear(calYear);
+                          setMonthIndex(calMonth);
+                          setDay(cellDay);
+                          setShowMiniCalendar(false);
+                        }}
+                        className={`mx-auto flex size-[26px] cursor-pointer items-center justify-center rounded-full font-jakarta text-[11px] font-semibold ${
+                          selected
+                            ? 'bg-[#0fa968] text-white'
+                            : 'text-[#334155] hover:bg-[#ecfdf5]'
+                        }`}
+                      >
+                        {cellDay}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 2. Mulai Tugas */}
+          <div className="flex flex-col gap-[10px] rounded-[16px] bg-[#f8fafc] p-[12px]">
+            <span className="font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
+              Mulai tugas
+            </span>
+            <div className="flex items-center justify-center gap-[8px]">
+              <TimeDigitBox
+                value={startHour}
+                max={23}
+                label="JAM"
+                onChange={setStartHour}
+              />
+              <span className="font-jakarta text-[22px] font-normal leading-[28px] text-[#64748b]">
+                :
+              </span>
+              <TimeDigitBox
+                value={startMinute}
+                max={59}
+                label="MENIT"
+                onChange={setStartMinute}
+              />
+            </div>
+          </div>
+
+          {/* 3. Batas Akhir */}
+          <div className="flex flex-col gap-[10px] rounded-[16px] bg-[#f8fafc] p-[12px]">
+            <span className="font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
+              Batas akhir
+            </span>
+            <div className="flex items-center justify-center gap-[8px]">
+              <TimeDigitBox
+                value={endHour}
+                max={23}
+                label="JAM"
+                onChange={setEndHour}
+              />
+              <span className="font-jakarta text-[22px] font-normal leading-[28px] text-[#64748b]">
+                :
+              </span>
+              <TimeDigitBox
+                value={endMinute}
+                max={59}
+                label="MENIT"
+                onChange={setEndMinute}
+              />
+            </div>
+          </div>
+
+          {!isTimeValid ? (
+            <p className="font-jakarta text-[11px] font-medium leading-[16px] text-[#dc2626]">
+              Waktu mulai harus sebelum batas akhir.
+            </p>
+          ) : (
+            <p className="font-jakarta text-[10px] font-normal leading-[16px] text-[#64748b]">
+              Zona waktu {timezoneLabel} · Mulai sebelum batas akhir.
+            </p>
+          )}
+        </div>
+
+        {/* Two-Button Footer */}
+        <div className="grid h-[55px] w-full grid-cols-2 border-t border-[rgba(226,232,240,0.8)] bg-[rgba(248,250,252,0.5)]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-full cursor-pointer items-center justify-center font-jakarta text-[12px] font-semibold leading-[16px] text-[#64748b] transition-colors hover:bg-[#f1f5f9]/60"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            disabled={!isTimeValid}
+            onClick={handleConfirm}
+            className={`flex h-full items-center justify-center border-l border-[rgba(226,232,240,0.8)] font-jakarta text-[12px] font-bold leading-[16px] text-[#059669] transition-colors ${
+              isTimeValid
+                ? 'cursor-pointer hover:bg-[#ecfdf5]/60'
+                : 'cursor-not-allowed opacity-40'
+            }`}
+          >
+            Simpan Jadwal
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
