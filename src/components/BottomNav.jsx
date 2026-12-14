@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useTasks } from '../context/useTasks';
 import { useT } from '../i18n';
+import { BRAND_GREEN_BG, BRAND_GREEN_TEXT } from '../utils/themeTokens';
 
 function BerandaIcon() {
   return (
@@ -24,6 +25,27 @@ function BerandaIcon() {
 }
 
 function JadwalIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M10 17.5C14.1421 17.5 17.5 14.1421 17.5 10C17.5 5.85786 14.1421 2.5 10 2.5C5.85786 2.5 2.5 5.85786 2.5 10C2.5 14.1421 5.85786 17.5 10 17.5Z"
+        stroke="currentColor"
+        strokeWidth="1.66667"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10 5.83333V10L12.9167 11.6667"
+        stroke="currentColor"
+        strokeWidth="1.66667"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function KalenderIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
@@ -51,34 +73,6 @@ function JadwalIcon() {
         d="M2.5 7.5H17.5"
         stroke="currentColor"
         strokeWidth="1.83333"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function KalenderIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path
-        d="M2.5 2.5H17.5C17.9602 2.5 18.3333 2.8731 18.3333 3.33333V5.83333C18.3333 6.29357 17.9602 6.66667 17.5 6.66667H2.5C2.03976 6.66667 1.66667 6.29357 1.66667 5.83333V3.33333C1.66667 2.8731 2.03976 2.5 2.5 2.5V2.5"
-        stroke="currentColor"
-        strokeWidth="1.66667"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M3.33333 6.66667V15.8333C3.33333 16.7538 4.07953 17.5 5 17.5H15C15.9205 17.5 16.6667 16.7538 16.6667 15.8333V6.66667"
-        stroke="currentColor"
-        strokeWidth="1.66667"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8.33333 10H11.6667"
-        stroke="currentColor"
-        strokeWidth="1.66667"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -119,12 +113,12 @@ function NavIconLink({ to, label, IconComponent }) {
       {({ isActive }) => (
         <div
           className={`flex flex-col items-center justify-center gap-[5px] ${
-            isActive ? 'text-[#0fa968]' : 'text-[#94a3b8]'
+            isActive ? BRAND_GREEN_TEXT : 'text-[#94a3b8]'
           }`}
         >
           <IconComponent />
           {isActive && (
-            <span className="size-[6px] rounded-full bg-[#0fa968]" aria-hidden="true" />
+            <span className={`size-[6px] rounded-full ${BRAND_GREEN_BG}`} aria-hidden="true" />
           )}
         </div>
       )}
@@ -148,13 +142,13 @@ export default function BottomNav() {
         type="button"
         onClick={openAddTask}
         aria-label={t('nav.addTaskAria')}
-        className="flex h-[42.26px] shrink-0 cursor-pointer items-center rounded-full bg-[#0fa968] px-[14.79px] drop-shadow-[0px_4.226px_8.451px_rgba(15,169,104,0.4)] transition-transform hover:brightness-105 active:scale-95"
+        className={`flex h-[42.26px] shrink-0 cursor-pointer items-center rounded-full ${BRAND_GREEN_BG} px-[14.79px] drop-shadow-[0px_4.226px_8.451px_rgba(15,169,104,0.4)] transition-transform hover:brightness-105 active:scale-95`}
       >
         <span className="font-montserrat text-[11.621px] font-semibold leading-[17.431px] tracking-[-0.2905px] whitespace-nowrap text-white">
           {t('nav.addTaskButton')}
         </span>
         <span className="ml-[6.338px] flex size-[21.128px] items-center justify-center rounded-full bg-white pb-[1px]">
-          <span className="font-montserrat text-[12.677px] font-bold leading-[16.903px] text-[#0fa968]">
+          <span className={`font-montserrat text-[12.677px] font-bold leading-[16.903px] ${BRAND_GREEN_TEXT}`}>
             +
           </span>
         </span>

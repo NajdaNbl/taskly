@@ -1,3 +1,4 @@
+import { useTasks } from '../context/useTasks';
 import { getTopPriorityDots } from '../utils/calendarDates';
 
 export default function TaskPriorityDots({
@@ -5,8 +6,10 @@ export default function TaskPriorityDots({
   onDarkBg = false,
   dotSizeClass = 'size-[5px]',
   className = '',
+  now: nowProp,
 }) {
-  const dots = getTopPriorityDots(tasks, 3);
+  const { now: contextNow } = useTasks();
+  const dots = getTopPriorityDots(tasks, 3, nowProp ?? contextNow);
   if (dots.length === 0) return null;
 
   return (

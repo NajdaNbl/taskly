@@ -111,6 +111,7 @@ export default function SchedulePickerModal({
   const [year, setYear] = useState(defaults.year);
   const [monthIndex, setMonthIndex] = useState(defaults.monthIndex);
   const [day, setDay] = useState(defaults.day);
+  const [hasTime, setHasTime] = useState(defaults.hasTime !== false);
   const [startHour, setStartHour] = useState(defaults.startHour);
   const [startMinute, setStartMinute] = useState(defaults.startMinute);
   const [endHour, setEndHour] = useState(defaults.endHour);
@@ -124,7 +125,8 @@ export default function SchedulePickerModal({
 
   const startTotal = startHour * 60 + startMinute;
   const endTotal = endHour * 60 + endMinute;
-  const isTimeValid = startTotal < endTotal;
+  const isCrossMidnight = hasTime && endTotal < startTotal;
+  const isTimeValid = !hasTime || startTotal !== endTotal;
 
   const stepDay = (delta) => {
     const dt = new Date(year, monthIndex, day + delta);
@@ -169,13 +171,26 @@ export default function SchedulePickerModal({
       day,
       dayDate: String(day),
       fullDate: toIsoDateKey(year, monthIndex, day),
+      hasTime,
       startHour,
       startMinute,
       endHour,
       endMinute,
-      timeLabel: formatTimeRangeLabel(startHour, startMinute, endHour, endMinute),
-      startIso: toScheduleIso(year, monthIndex, day, startHour, startMinute),
-      endIso: toScheduleIso(year, monthIndex, day, endHour, endMinute),
+      timeLabel: hasTime
+        ? formatTimeRangeLabel(startHour, startMinute, endHour, endMinute)
+        : '',
+      startIso: hasTime
+        ? toScheduleIso(year, monthIndex, day, startHour, startMinute)
+        : new Date(year, monthIndex, day, 0, 0, 0, 0).toISOString(),
+      endIso: hasTime
+        ? toScheduleIso(
+            year,
+            monthIndex,
+            isCrossMidnight ? day + 1 : day,
+            endHour,
+            endMinute,
+          )
+        : new Date(year, monthIndex, day, 23, 59, 59, 999).toISOString(),
     });
   };
 
@@ -346,57 +361,78 @@ export default function SchedulePickerModal({
             )}
           </div>
 
-          {/* 2. Mulai Tugas */}
-          <div className="flex flex-col gap-[10px] rounded-[16px] bg-[#f8fafc] p-[12px]">
-            <span className="font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
-              {t('schedulePicker.startTask')}
+          {/* Opsi Tanpa Jam */}
+          <label className="flex cursor-pointer items-center justify-between rounded-[14px] border border-[#f1f5f9] bg-[#f8fafc] px-[12px] py-[9px]">
+            <span className="font-jakarta text-[11.5px] font-semibold text-[#334155]">
+              {t('schedulePicker.allDayLabel')}
             </span>
-            <div className="flex items-center justify-center gap-[8px]">
-              <TimeDigitBox
-                value={startHour}
-                max={23}
-                label={t('schedulePicker.hourLabel')}
-                onChange={setStartHour}
-              />
-              <span className="font-jakarta text-[22px] font-normal leading-[28px] text-[#64748b]">
-                :
-              </span>
-              <TimeDigitBox
-                value={startMinute}
-                max={59}
-                label={t('schedulePicker.minuteLabel')}
-                onChange={setStartMinute}
-              />
-            </div>
-          </div>
+            <input
+              type="checkbox"
+              checked={!hasTime}
+              onChange={(e) => setHasTime(!e.target.checked)}
+              className="size-[16px] cursor-pointer accent-[#0fa968]"
+            />
+          </label>
 
-          {/* 3. Batas Akhir */}
-          <div className="flex flex-col gap-[10px] rounded-[16px] bg-[#f8fafc] p-[12px]">
-            <span className="font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
-              {t('schedulePicker.dueTime')}
-            </span>
-            <div className="flex items-center justify-center gap-[8px]">
-              <TimeDigitBox
-                value={endHour}
-                max={23}
-                label={t('schedulePicker.hourLabel')}
-                onChange={setEndHour}
-              />
-              <span className="font-jakarta text-[22px] font-normal leading-[28px] text-[#64748b]">
-                :
-              </span>
-              <TimeDigitBox
-                value={endMinute}
-                max={59}
-                label={t('schedulePicker.minuteLabel')}
-                onChange={setEndMinute}
-              />
-            </div>
-          </div>
+          {hasTime && (
+            <>
+              {/* 2. Mulai Tugas */}
+              <div className="flex flex-col gap-[10px] rounded-[16px] bg-[#f8fafc] p-[12px]">
+                <span className="font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
+                  {t('schedulePicker.startTask')}
+                </span>
+                <div className="flex items-center justify-center gap-[8px]">
+                  <TimeDigitBox
+                    value={startHour}
+                    max={23}
+                    label={t('schedulePicker.hourLabel')}
+                    onChange={setStartHour}
+                  />
+                  <span className="font-jakarta text-[22px] font-normal leading-[28px] text-[#64748b]">
+                    :
+                  </span>
+                  <TimeDigitBox
+                    value={startMinute}
+                    max={59}
+                    label={t('schedulePicker.minuteLabel')}
+                    onChange={setStartMinute}
+                  />
+                </div>
+              </div>
+
+              {/* 3. Batas Akhir */}
+              <div className="flex flex-col gap-[10px] rounded-[16px] bg-[#f8fafc] p-[12px]">
+                <span className="font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
+                  {t('schedulePicker.dueTime')}
+                </span>
+                <div className="flex items-center justify-center gap-[8px]">
+                  <TimeDigitBox
+                    value={endHour}
+                    max={23}
+                    label={t('schedulePicker.hourLabel')}
+                    onChange={setEndHour}
+                  />
+                  <span className="font-jakarta text-[22px] font-normal leading-[28px] text-[#64748b]">
+                    :
+                  </span>
+                  <TimeDigitBox
+                    value={endMinute}
+                    max={59}
+                    label={t('schedulePicker.minuteLabel')}
+                    onChange={setEndMinute}
+                  />
+                </div>
+              </div>
+            </>
+          )}
 
           {!isTimeValid ? (
             <p className="font-jakarta text-[11px] font-medium leading-[16px] text-[#dc2626]">
-              {t('schedulePicker.invalidTime')}
+              {t('schedulePicker.sameTimeError')}
+            </p>
+          ) : isCrossMidnight ? (
+            <p className="font-jakarta text-[10px] font-semibold leading-[16px] text-[#d97706]">
+              {t('schedulePicker.crossMidnightNote', { tz: timezoneLabel })}
             </p>
           ) : (
             <p className="font-jakarta text-[10px] font-normal leading-[16px] text-[#64748b]">

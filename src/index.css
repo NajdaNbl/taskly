@@ -6,6 +6,8 @@
   --font-manrope: "Manrope", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
   --color-emerald-brand: #0fa968;
+  --shadow-emerald-selected: 0px 6px 16px -2px rgba(15, 169, 104, 0.35);
+  --shadow-emerald-circle: 0px 4px 10px rgba(15, 169, 104, 0.35);
   --color-emerald-dot: #79ff8d;
   --color-emerald-grad-start: #0ebb74;
   --color-emerald-grad-mid: #059669;
@@ -18,6 +20,8 @@
   --color-slate-heading: #1e293b;
   --color-slate-body: #64748b;
   --color-slate-muted: #94a3b8;
+  --shadow-slate-selected: 0px 6px 16px -2px rgba(148, 163, 184, 0.35);
+  --shadow-slate-circle: 0px 4px 10px rgba(148, 163, 184, 0.35);
   --color-slate-track: #f1f5f9;
   --color-slate-line: #e2e8f0;
 

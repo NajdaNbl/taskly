@@ -1,6 +1,7 @@
 const STORAGE_KEYS = {
   TASKS: 'taskly_tasks_v1',
   SELECTED_DAY: 'taskly_selected_day_v1',
+  SELECTED_DATE: 'taskly_selected_date_v2',
   PROFILE: 'taskly_profile_v1',
   LANGUAGE: 'taskly_language_v1',
   ACCOUNTS: 'taskly_accounts_v1',
@@ -81,6 +82,34 @@ export function saveStoredSelectedDay(day) {
     window.localStorage.setItem(STORAGE_KEYS.SELECTED_DAY, String(day));
   } catch {
     // Ignore storage errors
+  }
+}
+
+export function getStoredSelectedDate(todayIso) {
+  const parsed = readJson(STORAGE_KEYS.SELECTED_DATE, null);
+  if (
+    parsed &&
+    typeof parsed === 'object' &&
+    typeof parsed.selectedDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(parsed.selectedDate) &&
+    parsed.savedOnToday === todayIso
+  ) {
+    return parsed.selectedDate;
+  }
+  return todayIso;
+}
+
+export function saveStoredSelectedDate(selectedDate, todayIso) {
+  if (typeof selectedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+    return;
+  }
+  writeJson(STORAGE_KEYS.SELECTED_DATE, {
+    selectedDate,
+    savedOnToday: todayIso,
+  });
+  const dayPart = Number(selectedDate.split('-')[2]);
+  if (Number.isFinite(dayPart) && dayPart >= 1) {
+    saveStoredSelectedDay(dayPart);
   }
 }
 

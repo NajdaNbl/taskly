@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import GreetingHeader from '../components/GreetingHeader';
 import ProgressTimeline from '../components/ProgressTimeline';
@@ -6,22 +7,47 @@ import WeeklyCalendarStrip from '../components/WeeklyCalendarStrip';
 import WeeklyEvaluationCard from '../components/WeeklyEvaluationCard';
 import { useTasks } from '../context/useTasks';
 import { useT } from '../i18n';
+import { resolveTaskDateParts } from '../utils/taskStatus';
 
 export default function BerandaPage() {
   const {
+    now,
+    todayIso,
     tasks,
     profile,
     activeTaskCount,
-    selectedDay,
-    setSelectedDay,
-    toggleTaskComplete,
     openAddTask,
   } = useTasks();
   const { t } = useT();
   const navigate = useNavigate();
 
-  const cardTasks = tasks.filter((t) => t.showInCards);
-  const timelineTasks = tasks.filter((t) => t.showInTimeline);
+  const [selectionState, setSelectionState] = useState(() => ({
+    selectedDate: todayIso,
+    anchorToday: todayIso,
+  }));
+
+  const selectedDate =
+    selectionState.anchorToday === todayIso ? selectionState.selectedDate : todayIso;
+
+  const handleSelectDate = (nextIsoDate) => {
+    setSelectionState({
+      selectedDate: nextIsoDate,
+      anchorToday: todayIso,
+    });
+  };
+
+  const tasksForSelectedDate = useMemo(
+    () =>
+      tasks.filter(
+        (taskItem) => resolveTaskDateParts(taskItem, now).isoDate === selectedDate,
+      ),
+    [tasks, now, selectedDate],
+  );
+
+  const cardTasks = tasksForSelectedDate.filter((taskItem) => taskItem.showInCards !== false);
+  const timelineTasks = tasksForSelectedDate.filter(
+    (taskItem) => taskItem.showInTimeline !== false,
+  );
 
   return (
     <div className="flex w-full flex-col gap-[20px] px-[24px] pt-[6px]">
@@ -32,13 +58,15 @@ export default function BerandaPage() {
         avatarStyle={profile.avatarStyle}
         avatarBg={profile.avatarBg}
         activeTaskCount={activeTaskCount}
+        now={now}
       />
 
       <WeeklyEvaluationCard />
 
       <WeeklyCalendarStrip
-        selectedDay={selectedDay}
-        onSelectDay={setSelectedDay}
+        selectedDate={selectedDate}
+        onSelectDay={handleSelectDate}
+        showHariIniLabel
       />
 
       <section
@@ -60,17 +88,17 @@ export default function BerandaPage() {
         {cardTasks.length === 0 ? (
           <div className="flex w-full flex-col items-center gap-[10px] rounded-[20px] border border-[#d1fae5] bg-[#ecfdf5]/60 p-[20px] text-center">
             <p className="font-montserrat text-[14px] font-bold text-[#0f172a]">
-              {t('home.emptyTitle')}
+              {t('home.emptyDateTitle')}
             </p>
             <p className="font-jakarta text-[12px] text-[#64748b]">
-              {t('home.emptySubtitle')}
+              {t('home.emptyDateSubtitle')}
             </p>
             <button
               type="button"
               onClick={openAddTask}
               className="mt-[2px] cursor-pointer rounded-full bg-[#0fa968] px-[18px] py-[9px] font-montserrat text-[12px] font-semibold text-white shadow-[0px_4px_12px_rgba(15,169,104,0.3)] transition-transform active:scale-95"
             >
-              {t('home.addFirstTask')}
+              {t('home.addTask')}
             </button>
           </div>
         ) : (
@@ -79,6 +107,7 @@ export default function BerandaPage() {
               <TaskCard
                 key={task.id}
                 task={task}
+                now={now}
                 onClick={() => navigate(`/tugas/${task.id}`)}
               />
             ))}
@@ -88,7 +117,8 @@ export default function BerandaPage() {
 
       <ProgressTimeline
         items={timelineTasks}
-        onToggleItem={toggleTaskComplete}
+        now={now}
+        onOpenItem={(taskId) => navigate(`/tugas/${taskId}`)}
       />
     </div>
   );

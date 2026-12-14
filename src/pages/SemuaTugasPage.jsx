@@ -4,7 +4,12 @@ import iconArrowLeft from '../assets/icon-arrow-left.svg';
 import TaskListCard from '../components/TaskListCard';
 import { useTasks } from '../context/useTasks';
 import { useT } from '../i18n';
-import { getTodayParts } from '../utils/calendarDates';
+import {
+  getMondaySundayWeek,
+  getTaskStatus,
+  resolveTaskDateParts,
+  TASK_STATUS,
+} from '../utils/taskStatus';
 
 const FILTER_PILLS = [
   { id: 'all', labelKey: 'allTasks.filters.all' },
@@ -14,45 +19,67 @@ const FILTER_PILLS = [
 ];
 
 export default function SemuaTugasPage() {
-  const { tasks, openAddTask } = useTasks();
+  const { tasks, now, todayIso, openAddTask } = useTasks();
   const { t } = useT();
   const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState('all');
 
-  const todayDayNum = useMemo(() => getTodayParts().day, []);
+  const currentWeek = useMemo(() => getMondaySundayWeek(now), [now]);
 
   const filteredTasks = useMemo(() => {
     if (activeFilter === 'today') {
-      return tasks.filter((t) => Number(t.dayDate) === todayDayNum);
+      return tasks.filter((taskItem) => {
+        const isoDate = resolveTaskDateParts(taskItem, now).isoDate;
+        if (isoDate === todayIso) return true;
+        return getTaskStatus(taskItem, now) === TASK_STATUS.ONGOING;
+      });
     }
     if (activeFilter === 'overdue') {
-      return tasks.filter((t) => t.status === 'overdue');
-    }
-    if (activeFilter === 'week') {
       return tasks.filter(
-        (t) => Number(t.dayDate) >= todayDayNum - 1 && Number(t.dayDate) <= todayDayNum + 5,
+        (taskItem) => getTaskStatus(taskItem, now) === TASK_STATUS.OVERDUE,
       );
     }
+    if (activeFilter === 'week') {
+      return tasks.filter((taskItem) => {
+        const isoDate = resolveTaskDateParts(taskItem, now).isoDate;
+        return isoDate >= currentWeek.mondayIso && isoDate <= currentWeek.sundayIso;
+      });
+    }
     return tasks;
-  }, [tasks, activeFilter, todayDayNum]);
+  }, [tasks, activeFilter, now, todayIso, currentWeek.mondayIso, currentWeek.sundayIso]);
 
   const sections = useMemo(() => {
-    const todayItems = filteredTasks.filter((t) => Number(t.dayDate) === todayDayNum);
-    const upcomingItems = filteredTasks.filter((t) => Number(t.dayDate) > todayDayNum);
-    const pastItems = filteredTasks.filter((t) => Number(t.dayDate) < todayDayNum);
+    const todayItems = [];
+    const upcomingItems = [];
+    const pastItems = [];
+
+    for (const taskItem of filteredTasks) {
+      const isoDate = resolveTaskDateParts(taskItem, now).isoDate;
+      if (isoDate === todayIso) {
+        todayItems.push(taskItem);
+      } else if (isoDate > todayIso) {
+        upcomingItems.push(taskItem);
+      } else {
+        pastItems.push(taskItem);
+      }
+    }
 
     const grouped = [];
     if (todayItems.length > 0) {
       grouped.push({ key: 'today', heading: t('allTasks.sections.today'), items: todayItems });
     }
     if (upcomingItems.length > 0) {
-      grouped.push({ key: 'upcoming', heading: t('allTasks.sections.upcoming'), items: upcomingItems });
+      grouped.push({
+        key: 'upcoming',
+        heading: t('allTasks.sections.upcoming'),
+        items: upcomingItems,
+      });
     }
     if (pastItems.length > 0) {
       grouped.push({ key: 'past', heading: t('allTasks.sections.past'), items: pastItems });
     }
     return grouped;
-  }, [filteredTasks, todayDayNum, t]);
+  }, [filteredTasks, now, todayIso, t]);
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-white">
@@ -139,7 +166,8 @@ export default function SemuaTugasPage() {
                   <TaskListCard
                     key={task.id}
                     task={task}
-                    onAdvanceSubtask={(t) => navigate(`/tugas/${t.id}`)}
+                    now={now}
+                    onAdvanceSubtask={(taskItem) => navigate(`/tugas/${taskItem.id}`)}
                   />
                 ))}
               </div>

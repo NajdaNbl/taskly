@@ -48,7 +48,7 @@ const PRIORITY_OPTIONS = [
 ];
 
 export default function AddTaskSheet() {
-  const { addTask, closeAddTask } = useTasks();
+  const { now, addTask, closeAddTask } = useTasks();
   const { t, locale } = useT();
   const isPresent = useIsPresent();
   const shouldReduceMotion = useReducedMotion();
@@ -59,9 +59,10 @@ export default function AddTaskSheet() {
 
   const [title, setTitle] = useState('');
   const [schedule, setSchedule] = useState(() => {
-    const def = getDefaultSchedule();
+    const def = getDefaultSchedule(now);
     return {
       ...def,
+      hasTime: true,
       dayDate: String(def.day),
       fullDate: toIsoDateKey(def.year, def.monthIndex, def.day),
       timeLabel: formatTimeRangeLabel(
@@ -273,7 +274,8 @@ export default function AddTaskSheet() {
         priority,
         dayDate: schedule.dayDate,
         fullDate: schedule.fullDate,
-        timeLabel: schedule.timeLabel,
+        hasTime: schedule.hasTime !== false,
+        timeLabel: schedule.hasTime === false ? '' : schedule.timeLabel,
         startIso: schedule.startIso,
         endIso: schedule.endIso,
         description,
@@ -292,7 +294,7 @@ export default function AddTaskSheet() {
     schedule.monthIndex,
     schedule.day,
     locale,
-  )}  |  ${schedule.timeLabel}`;
+  )}  |  ${schedule.hasTime === false || !schedule.timeLabel ? t('common.noTime') : schedule.timeLabel}`;
 
   const sheetTransition = shouldReduceMotion ? INSTANT_TRANSITION : SHEET_TRANSITION;
   const overlayTransition = shouldReduceMotion ? INSTANT_TRANSITION : OVERLAY_TRANSITION;

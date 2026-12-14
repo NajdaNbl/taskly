@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import iconProgressCheck from '../assets/icon-progress-check.svg';
 import iconSubtasksSlate from '../assets/icon-subtasks-slate.svg';
 import iconSubtasksWhite from '../assets/icon-subtasks-white.svg';
 import WeeklyCalendarStrip from '../components/WeeklyCalendarStrip';
@@ -11,64 +12,48 @@ import {
   getDeviceWeekStrip,
   getTodayParts,
   isPastCalendarDate,
+  resolveTaskPriority,
 } from '../utils/calendarDates';
+import { getTaskBounds, getTaskStatus, TASK_STATUS } from '../utils/taskStatus';
 
-const LEFT_BAR_COLOR = {
-  orange: 'bg-[#f97316]',
-  emerald: 'bg-[#0fa968]',
-  blue: 'bg-[#2b87ff]',
-  red: 'bg-[#dc2626]',
+const PRIORITY_LEFT_BAR = {
+  tinggi: 'bg-[#f97316]',
+  sedang: 'bg-[#0fa968]',
+  rendah: 'bg-[#2b87ff]',
 };
 
-function parseMinutes(hhmm) {
-  const [h, m] = hhmm.split(':').map(Number);
-  if (Number.isNaN(h) || Number.isNaN(m)) return null;
-  return h * 60 + m;
-}
-
-function getTimeRange(timeLabel = '') {
-  const matches = String(timeLabel).match(/\d{2}[:.]\d{2}/g) || [];
-  const normalized = matches.map((t) => t.replace('.', ':'));
-  const startStr = normalized[0] || '09:00';
-  const endStr = normalized[1] || startStr;
-  const startMin = parseMinutes(startStr) ?? 540;
-  const endMin = parseMinutes(endStr) ?? startMin + 60;
-  return { startStr, endStr, startMin, endMin };
-}
-
-function isTaskOngoingNow(task, nowMinutes) {
-  if (!task || task.status === 'completed') return false;
-  const { startMin, endMin } = getTimeRange(task.timeLabel);
-  if (endMin <= startMin) {
-    return nowMinutes >= startMin && nowMinutes <= startMin + 60;
-  }
-  return nowMinutes >= startMin && nowMinutes <= endMin;
-}
-
 export default function JadwalPage() {
-  const { tasks, selectedDay, setSelectedDay, openAddTask } = useTasks();
+  const { tasks, now, selectedDate, setSelectedDate, openAddTask } = useTasks();
   const { t, locale } = useT();
   const navigate = useNavigate();
 
-  const weekDays = useMemo(() => getDeviceWeekStrip(5, locale), [locale]);
-  const today = useMemo(() => getTodayParts(), []);
+  const weekDays = useMemo(() => getDeviceWeekStrip(5, locale, now), [locale, now]);
+  const today = useMemo(() => getTodayParts(now), [now]);
 
   const selectedDayInfo = useMemo(() => {
-    return (
-      weekDays.find((d) => String(d.date) === String(selectedDay)) ||
-      weekDays.find((d) => d.isoKey === today.isoKey) ||
-      weekDays[1]
-    );
-  }, [weekDays, selectedDay, today.isoKey]);
+    const matched = weekDays.find((d) => d.isoKey === selectedDate);
+    if (matched) return matched;
+    if (typeof selectedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+      const [y, m, d] = selectedDate.split('-').map(Number);
+      return {
+        date: String(d),
+        dayNumber: d,
+        monthIndex: m - 1,
+        year: y,
+        isoKey: selectedDate,
+      };
+    }
+    return weekDays.find((d) => d.isoKey === today.isoKey) || weekDays[1];
+  }, [weekDays, selectedDate, today.isoKey]);
 
   const isSelectedPast = isPastCalendarDate(
     selectedDayInfo.year,
     selectedDayInfo.monthIndex,
     selectedDayInfo.dayNumber,
+    now,
   );
-  const isSelectedToday = selectedDayInfo.isoKey === today.isoKey;
 
-  const { nowLabel, nowMinutes } = today;
+  const { nowLabel } = today;
 
   const sortedTasksForDay = useMemo(() => {
     return tasks
@@ -78,10 +63,13 @@ export default function JadwalPage() {
           selectedDayInfo.year,
           selectedDayInfo.monthIndex,
           selectedDayInfo.dayNumber,
+          now,
         ),
       )
-      .sort((a, b) => getTimeRange(a.timeLabel).startMin - getTimeRange(b.timeLabel).startMin);
-  }, [tasks, selectedDayInfo]);
+      .sort(
+        (a, b) => getTaskBounds(a, now).startMinutes - getTaskBounds(b, now).startMinutes,
+      );
+  }, [tasks, selectedDayInfo, now]);
 
   const dateHeading = formatFullDateHeading(
     selectedDayInfo.year,
@@ -108,8 +96,8 @@ export default function JadwalPage() {
         {/* 5-Day Strip */}
         <WeeklyCalendarStrip
           days={weekDays}
-          selectedDay={selectedDayInfo.date}
-          onSelectDay={setSelectedDay}
+          selectedDate={selectedDayInfo.isoKey}
+          onSelectDay={setSelectedDate}
           showHariIniLabel
         />
 
@@ -157,18 +145,21 @@ export default function JadwalPage() {
             </div>
           ) : (
             sortedTasksForDay.map((task) => {
-              const { startStr } = getTimeRange(task.timeLabel);
-              const subtaskCount = task.subtasksTotal ?? (task.subtasks?.length || 0);
-              const isOngoing = isSelectedToday && isTaskOngoingNow(task, nowMinutes);
-              const isPastCompleted = isSelectedPast && task.status === 'completed';
-              const isOverdue =
-                (isSelectedPast && task.status !== 'completed') ||
-                task.status === 'overdue';
+              const bounds = getTaskBounds(task, now);
+              const startStr = bounds.hasTime ? bounds.startFormatted : '—';
+              const subtaskCount = Array.isArray(task.subtasks)
+                ? task.subtasks.length
+                : task.subtasksTotal || 0;
+              const status = getTaskStatus(task, now);
+              const isCompleted = status === TASK_STATUS.COMPLETED;
+              const isOngoing = status === TASK_STATUS.ONGOING;
+              const isOverdue = status === TASK_STATUS.OVERDUE;
 
-              if (isOngoing || isPastCompleted) {
+              if (isOngoing || isCompleted) {
                 return (
                   <div
                     key={task.id}
+                    data-task-status={status}
                     className="flex w-full items-start gap-[8px]"
                   >
                     <span className="w-[44px] shrink-0 pt-[4px] font-montserrat text-[11px] font-medium leading-[16.5px] text-[#94a3b8]">
@@ -183,11 +174,22 @@ export default function JadwalPage() {
                           : 'bg-[#94a3b8] shadow-[0px_10px_15px_-3px_rgba(100,116,139,0.2),0px_4px_6px_-4px_rgba(100,116,139,0.2)]'
                       }`}
                     >
-                      <h3 className="font-montserrat text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-white">
-                        {task.title}
-                      </h3>
+                      <div className="flex w-full items-start justify-between gap-[8px]">
+                        <h3 className="font-montserrat text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-white">
+                          {task.title}
+                        </h3>
+                        {isCompleted && (
+                          <span className="flex size-[24px] shrink-0 items-center justify-center rounded-full bg-white/25">
+                            <img
+                              src={iconProgressCheck}
+                              alt=""
+                              className="block size-[14px]"
+                            />
+                          </span>
+                        )}
+                      </div>
                       <p className="mt-[4px] font-montserrat text-[12px] font-medium leading-[16px] text-white/90">
-                        {task.timeLabel}
+                        {task.timeLabel || t('common.noTime')}
                       </p>
                       <div className="mt-[8px] flex w-full items-center justify-end gap-[6px]">
                         <img
@@ -204,13 +206,15 @@ export default function JadwalPage() {
                 );
               }
 
+              const priority = resolveTaskPriority(task);
               const barColor = isOverdue
                 ? 'bg-[#dc2626]'
-                : LEFT_BAR_COLOR[task.accent] || 'bg-[#0fa968]';
+                : PRIORITY_LEFT_BAR[priority] || 'bg-[#0fa968]';
 
               return (
                 <div
                   key={task.id}
+                  data-task-status={status}
                   className="flex w-full items-start gap-[8px]"
                 >
                   <span className="w-[44px] shrink-0 pt-[4px] font-montserrat text-[11px] font-medium leading-[16.5px] text-[#94a3b8]">
@@ -230,7 +234,7 @@ export default function JadwalPage() {
                         {task.title}
                       </h3>
                       <p className="mt-[4px] font-montserrat text-[12px] font-medium leading-[16px] text-[#94a3b8]">
-                        {task.timeLabel}
+                        {task.timeLabel || t('common.noTime')}
                       </p>
                       {isOverdue && (
                         <span className="mt-[8px] inline-flex self-start rounded-full bg-[#ffe4e6] px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#dc2626] shadow-[0px_2px_8px_-1px_rgba(2,132,199,0.08)]">

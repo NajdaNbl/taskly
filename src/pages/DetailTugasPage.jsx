@@ -7,6 +7,7 @@ import iconCheckWhite from '../assets/icon-check-white.svg';
 import iconCircleUnchecked from '../assets/icon-circle-unchecked.svg';
 import iconClockRed from '../assets/icon-clock-red.svg';
 import iconClockSlate from '../assets/icon-clock-slate.svg';
+import iconProgressCheck from '../assets/icon-progress-check.svg';
 import ConfirmCompleteModal from '../components/ConfirmCompleteModal';
 import SchedulePickerModal from '../components/SchedulePickerModal';
 import { useTasks } from '../context/useTasks';
@@ -22,53 +23,35 @@ import {
 import {
   formatScheduleDateLabel,
   getDefaultSchedule,
-  isPastCalendarDate,
+  resolveTaskPriority,
 } from '../utils/calendarDates';
 import {
   INSTANT_TRANSITION,
   OVERLAY_TRANSITION,
   POPUP_TRANSITION,
 } from '../utils/figmaMotion';
+import {
+  extractTimeTokens,
+  getTaskStatus,
+  resolveTaskDateParts,
+  TASK_STATUS,
+} from '../utils/taskStatus';
 import { useModalBackHandler } from '../utils/useModalBackHandler';
 
-function getEffectiveStatus(task) {
-  if (!task) return 'in_progress';
-  if (task.status === 'completed') return 'completed';
-  if (task.fullDate) {
-    const [y, m, d] = task.fullDate.split('-').map(Number);
-    if (y && m && d && isPastCalendarDate(y, m - 1, d)) return 'overdue';
-  }
-  if (task.status === 'overdue') return 'overdue';
-  return 'in_progress';
-}
-
-function parseTaskSchedule(task) {
-  const def = getDefaultSchedule();
-  let year = def.year;
-  let monthIndex = def.monthIndex;
-  let day = Number(task?.dayDate) || def.day;
-
-  if (task?.fullDate) {
-    const [y, m, d] = task.fullDate.split('-').map(Number);
-    if (y && m && d) {
-      year = y;
-      monthIndex = m - 1;
-      day = d;
-    }
-  }
-
-  const matches = String(task?.timeLabel || '').match(/\d{2}[:.]\d{2}/g) || [];
-  const [sH, sM] = (matches[0] || '').replace('.', ':').split(':').map(Number);
-  const [eH, eM] = (matches[1] || '').replace('.', ':').split(':').map(Number);
+function parseTaskSchedule(task, now) {
+  const def = getDefaultSchedule(now);
+  const dateParts = resolveTaskDateParts(task, now);
+  const tokens = task?.hasTime === false ? [] : extractTimeTokens(task?.timeLabel || '');
 
   return {
-    year,
-    monthIndex,
-    day,
-    startHour: Number.isNaN(sH) ? def.startHour : sH,
-    startMinute: Number.isNaN(sM) ? def.startMinute : sM,
-    endHour: Number.isNaN(eH) ? def.endHour : eH,
-    endMinute: Number.isNaN(eM) ? def.endMinute : eM,
+    year: dateParts.year,
+    monthIndex: dateParts.monthIndex,
+    day: dateParts.day,
+    hasTime: task?.hasTime !== false && (tokens.length > 0 || !('hasTime' in (task || {}))),
+    startHour: tokens[0] ? tokens[0].hour : def.startHour,
+    startMinute: tokens[0] ? tokens[0].minute : def.startMinute,
+    endHour: tokens[1] ? tokens[1].hour : tokens[0] ? tokens[0].hour : def.endHour,
+    endMinute: tokens[1] ? tokens[1].minute : tokens[0] ? tokens[0].minute : def.endMinute,
   };
 }
 
@@ -189,13 +172,21 @@ function AttachmentPreviewModal({ modal, onClose, t }) {
   );
 }
 
+const UPCOMING_BADGE_BY_PRIORITY = {
+  tinggi: 'bg-[#ffedd5] text-[#ea580c]',
+  sedang: 'bg-[#ecfdf5] text-[#0fa968]',
+  rendah: 'bg-[#ebf5ff] text-[#2b87ff]',
+};
+
 export default function DetailTugasPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const {
+    now,
     tasks,
     toggleSubtask,
     completeTask,
+    uncompleteTask,
     rescheduleTask,
     addTaskAttachments,
     removeTaskAttachment,
@@ -203,7 +194,7 @@ export default function DetailTugasPage() {
   } = useTasks();
   const { t, locale } = useT();
 
-  const task = tasks.find((t) => t.id === id);
+  const task = tasks.find((taskItem) => taskItem.id === id);
 
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
@@ -283,23 +274,33 @@ export default function DetailTugasPage() {
     );
   }
 
-  const effectiveStatus = getEffectiveStatus(task);
-  const isCompleted = effectiveStatus === 'completed';
-  const isOverdue = effectiveStatus === 'overdue';
+  const effectiveStatus = getTaskStatus(task, now);
+  const isCompleted = effectiveStatus === TASK_STATUS.COMPLETED;
+  const isOverdue = effectiveStatus === TASK_STATUS.OVERDUE;
+  const isOngoing = effectiveStatus === TASK_STATUS.ONGOING;
+  const priority = resolveTaskPriority(task);
+  const upcomingBadgeClass =
+    UPCOMING_BADGE_BY_PRIORITY[priority] || UPCOMING_BADGE_BY_PRIORITY.sedang;
 
-  const initialSchedule = parseTaskSchedule(task);
+  const initialSchedule = parseTaskSchedule(task, now);
   const dayText = formatScheduleDateLabel(
     initialSchedule.year,
     initialSchedule.monthIndex,
     initialSchedule.day,
     locale,
   );
-  const dueDateDisplay = `${dayText} | ${task.timeLabel}`;
+  const dueDateDisplay = `${dayText} | ${task.timeLabel || t('common.noTime')}`;
   const subtasks = task.subtasks || [];
+  const displayProgress = isCompleted ? 100 : Number(task.progress) || 0;
 
   const handleConfirmComplete = () => {
     pendingCompleteRef.current = true;
     setIsConfirmOpen(false);
+  };
+
+  const handleUncomplete = () => {
+    uncompleteTask(task.id);
+    showToast(t('taskDetail.toastUncompleted'));
   };
 
   const handleSaveReschedule = (nextSchedule) => {
@@ -370,7 +371,7 @@ export default function DetailTugasPage() {
   };
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-white">
+    <div className="flex h-full min-h-0 w-full flex-col bg-white" data-task-status={effectiveStatus}>
       {/* Header Bar */}
       <div className="flex shrink-0 items-center justify-between bg-white px-[24px] py-[10px]">
         <button
@@ -393,7 +394,11 @@ export default function DetailTugasPage() {
 
       {/* Scrollable Main Content */}
       <div className="flex min-h-0 flex-1 flex-col gap-[20px] overflow-y-auto px-[24px] pt-[16px] pb-[20px] no-scrollbar">
-        <h2 className="font-jakarta text-[24px] font-bold leading-[33px] tracking-[-0.6px] text-[#0f172a]">
+        <h2
+          className={`font-jakarta text-[24px] font-bold leading-[33px] tracking-[-0.6px] ${
+            isCompleted ? 'text-[#64748b]' : 'text-[#0f172a]'
+          }`}
+        >
           {task.title}
         </h2>
 
@@ -411,7 +416,11 @@ export default function DetailTugasPage() {
               />
               <span
                 className={`truncate pl-[8px] font-jakarta text-[14px] font-bold leading-[20px] ${
-                  isOverdue ? 'text-[#dc2626]' : 'text-[#1e293b]'
+                  isOverdue
+                    ? 'text-[#dc2626]'
+                    : isCompleted
+                      ? 'text-[#64748b]'
+                      : 'text-[#1e293b]'
                 }`}
               >
                 {dueDateDisplay}
@@ -423,12 +432,21 @@ export default function DetailTugasPage() {
                 {t('status.overdue')}
               </span>
             ) : isCompleted ? (
-              <span className="shrink-0 rounded-full bg-[#ebf5ff] px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#94a3b8] shadow-[0px_2px_8px_-1px_rgba(2,132,199,0.08)]">
+              <span className="inline-flex shrink-0 items-center gap-[5px] rounded-full bg-[#f1f5f9] px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#64748b] shadow-[0px_2px_8px_-1px_rgba(100,116,139,0.08)]">
+                <span className="flex size-[14px] items-center justify-center rounded-full bg-[#94a3b8]">
+                  <img src={iconCheckWhite} alt="" className="block size-[9px]" />
+                </span>
                 {t('status.completed')}
               </span>
+            ) : isOngoing ? (
+              <span className="shrink-0 rounded-full bg-[#ffedd5] px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#ea580c] shadow-[0px_2px_8px_-1px_rgba(249,115,22,0.1)]">
+                {t('status.ongoing')}
+              </span>
             ) : (
-              <span className="shrink-0 rounded-full bg-[#ebf5ff] px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#0284c7] shadow-[0px_2px_8px_-1px_rgba(2,132,199,0.08)]">
-                {t('status.inProgress')}
+              <span
+                className={`shrink-0 rounded-full px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase shadow-[0px_2px_8px_-1px_rgba(2,132,199,0.08)] ${upcomingBadgeClass}`}
+              >
+                {t('status.upcoming')}
               </span>
             )}
           </div>
@@ -450,8 +468,12 @@ export default function DetailTugasPage() {
             <h3 className="font-jakarta text-[12px] font-bold leading-[16px] tracking-[0.6px] uppercase text-[#94a3b8]">
               {t('taskDetail.subtasksLabel')}
             </h3>
-            <span className="font-jakarta text-[11px] font-semibold text-[#0fa968]">
-              {task.progress}%
+            <span
+              className={`font-jakarta text-[11px] font-semibold ${
+                isCompleted ? 'text-[#94a3b8]' : 'text-[#0fa968]'
+              }`}
+            >
+              {displayProgress}%
             </span>
           </div>
 
@@ -472,7 +494,11 @@ export default function DetailTugasPage() {
                   className="flex w-full cursor-pointer items-center rounded-[16px] border border-[#f1f5f9] bg-white p-[17px] text-left shadow-[0px_4px_20px_-2px_rgba(15,23,42,0.04),0px_2px_6px_-1px_rgba(15,23,42,0.02)] transition-transform active:scale-[0.99]"
                 >
                   {sub.done ? (
-                    <span className="flex size-[20px] shrink-0 items-center justify-center rounded-full bg-[#0fa968] drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
+                    <span
+                      className={`flex size-[20px] shrink-0 items-center justify-center rounded-full drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] ${
+                        isCompleted ? 'bg-[#94a3b8]' : 'bg-[#0fa968]'
+                      }`}
+                    >
                       <img
                         src={iconCheckWhite}
                         alt=""
@@ -486,7 +512,11 @@ export default function DetailTugasPage() {
                       className="block size-[20px] shrink-0"
                     />
                   )}
-                  <span className="pl-[14px] font-jakarta text-[14px] font-bold leading-[20px] tracking-[-0.35px] text-[#334155]">
+                  <span
+                    className={`pl-[14px] font-jakarta text-[14px] font-bold leading-[20px] tracking-[-0.35px] ${
+                      isCompleted ? 'text-[#64748b]' : 'text-[#334155]'
+                    }`}
+                  >
                     {sub.title}
                   </span>
                 </button>
@@ -560,10 +590,22 @@ export default function DetailTugasPage() {
       {/* Bottom Action Footer */}
       <div className="shrink-0 bg-white px-[24px] pt-[8px] pb-[20px]">
         {isCompleted ? (
-          <div className="flex w-full items-center justify-center rounded-[16px] bg-[#f1f5f9] py-[16px] drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-            <span className="font-jakarta text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#64748b]">
-              {t('taskDetail.completedBtn')}
-            </span>
+          <div className="grid w-full grid-cols-2 gap-[12px]">
+            <div className="flex h-[48px] items-center justify-center gap-[6px] rounded-[16px] bg-[#f1f5f9] px-[12px]">
+              <span className="flex size-[20px] shrink-0 items-center justify-center rounded-full bg-[#94a3b8]">
+                <img src={iconProgressCheck} alt="" className="block size-[12px]" />
+              </span>
+              <span className="font-jakarta text-[14px] font-bold tracking-[-0.35px] text-[#64748b]">
+                {t('taskDetail.completedBtn')}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleUncomplete}
+              className="flex h-[48px] cursor-pointer items-center justify-center rounded-[16px] border border-[#cbd5e1] bg-white px-[12px] font-jakarta text-[13px] font-bold tracking-[-0.3px] text-[#475569] transition-colors hover:bg-[#f8fafc] active:scale-[0.98]"
+            >
+              {t('taskDetail.uncompleteBtn')}
+            </button>
           </div>
         ) : isOverdue ? (
           <div className="grid w-full grid-cols-2 gap-[12px]">

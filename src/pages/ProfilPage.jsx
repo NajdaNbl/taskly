@@ -125,8 +125,8 @@ function AboutAppModal({ onClose, t }) {
 
 export default function ProfilPage() {
   const {
-    tasks,
-    activeTaskCount,
+    completedTaskCount,
+    unfinishedTaskCount,
     profile,
     updateProfile,
     logoutUser,
@@ -139,7 +139,7 @@ export default function ProfilPage() {
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const pendingLogoutRef = useRef(false);
 
-  const completedCount = tasks.filter((tItem) => tItem.status === 'completed').length;
+  const completedCount = completedTaskCount;
 
   const handleLanguageToggle = () => {
     const nextLang = profile.language === 'Indonesia' ? 'English' : 'Indonesia';
@@ -299,7 +299,7 @@ export default function ProfilPage() {
                 {t('profile.tasksActive')}
               </p>
               <p className="mt-[2px] font-jakarta text-[16px] font-bold leading-[24px] text-[#1a1a1a]">
-                {activeTaskCount}
+                {unfinishedTaskCount}
               </p>
             </div>
           </div>

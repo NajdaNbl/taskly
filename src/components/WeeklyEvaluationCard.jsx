@@ -1,62 +1,28 @@
 import { useMemo, useState } from 'react';
 import { useTasks } from '../context/useTasks';
-import { WEEKLY_BAR_DAYS } from '../data/initialTasks';
 import { useT } from '../i18n';
 import { getWeekdayNarrowMondayFirst } from '../utils/calendarDates';
+import { computeWeeklyEvaluation } from '../utils/taskStatus';
 
 export default function WeeklyEvaluationCard() {
-  const { tasks } = useTasks();
+  const { tasks, now } = useTasks();
   const { t, locale } = useT();
   const [selectedBarId, setSelectedBarId] = useState(null);
 
-  const completedTasks = useMemo(
-    () => tasks.filter((t) => t.status === 'completed'),
-    [tasks],
-  );
-
-  const { days, totalHours, maxDayId } = useMemo(() => {
-    const hoursByDay = {};
-    for (const day of WEEKLY_BAR_DAYS) {
-      hoursByDay[day.dayDate] = 0;
-    }
-
-    for (const task of completedTasks) {
-      const targetDate = hoursByDay[task.dayDate] !== undefined ? task.dayDate : '17';
-      const taskHours = Math.max(1.0, Number(((task.subtasksTotal || 2) * 0.6).toFixed(1)));
-      hoursByDay[targetDate] = Number((hoursByDay[targetDate] + taskHours).toFixed(1));
-    }
-
-    const values = WEEKLY_BAR_DAYS.map((d) => hoursByDay[d.dayDate] || 0);
-    const maxHours = Math.max(...values, 1);
-    const total = values.reduce((acc, v) => acc + v, 0);
-
+  const { days, totalHours, completedCount, maxDayId } = useMemo(() => {
+    const summary = computeWeeklyEvaluation(tasks, now);
     const narrowLabels = getWeekdayNarrowMondayFirst(locale);
-
-    const computedDays = WEEKLY_BAR_DAYS.map((day, idx) => {
-      const hours = hoursByDay[day.dayDate] || 0;
-      const heightPx = hours > 0 ? Math.max(14, Math.round((hours / maxHours) * 65 * 100) / 100) : 6;
-      return {
+    return {
+      ...summary,
+      days: summary.days.map((day, idx) => ({
         ...day,
         label: narrowLabels[idx],
-        hours,
-        heightPx,
-      };
-    });
-
-    const topDay = computedDays.reduce(
-      (best, curr) => (curr.hours > best.hours ? curr : best),
-      computedDays[0],
-    );
-
-    return {
-      days: computedDays,
-      totalHours: Number(total.toFixed(1)),
-      maxDayId: topDay?.id || 'sel',
+      })),
     };
-  }, [completedTasks, locale]);
+  }, [tasks, now, locale]);
 
   const activeBarId = selectedBarId || maxDayId;
-  const isEmpty = completedTasks.length === 0;
+  const isEmpty = completedCount === 0;
 
   return (
     <section
@@ -83,7 +49,7 @@ export default function WeeklyEvaluationCard() {
             <>
               <span>{t('evaluation.hoursUsed', { hours: totalHours })}  </span>
               <span className="font-bold text-[#fde68a]">
-                {t('evaluation.tasksDone', { count: completedTasks.length })}
+                {t('evaluation.tasksDone', { count: completedCount })}
               </span>
             </>
           )}

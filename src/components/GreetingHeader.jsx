@@ -1,8 +1,9 @@
 import { useT } from '../i18n';
+import { getNow } from '../utils/taskStatus';
 import ProfileAvatar from './ProfileAvatar';
 
-function getTimeOfDayKey() {
-  const hour = new Date().getHours();
+function getTimeOfDayKey(referenceNow) {
+  const hour = getNow(referenceNow).getHours();
   if (hour >= 4 && hour < 11) return 'morning';
   if (hour >= 11 && hour < 15) return 'afternoon';
   if (hour >= 15 && hour < 18) return 'evening';
@@ -16,10 +17,11 @@ export default function GreetingHeader({
   avatarStyle = 'fun-emoji',
   avatarBg = '',
   activeTaskCount = 0,
+  now,
 }) {
   const { t } = useT();
   const firstName = name.trim().split(/\s+/)[0] || '';
-  const timeWord = t(`home.${getTimeOfDayKey()}`);
+  const timeWord = t(`home.${getTimeOfDayKey(now)}`);
   const greetingText = firstName
     ? t('home.greetingWithName', { time: timeWord, name: firstName })
     : t('home.greetingNoName', { time: timeWord });
