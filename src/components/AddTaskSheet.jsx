@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import iconFieldCalendarEdit from '../assets/icon-field-calendar-edit.svg';
 import iconFieldCalendar from '../assets/icon-field-calendar.svg';
 import iconFieldTitle from '../assets/icon-field-title.svg';
@@ -6,6 +6,14 @@ import iconPlusSmall from '../assets/icon-plus-small.svg';
 import modalCloseX from '../assets/modal-close-x.svg';
 import modalSheetBg from '../assets/modal-sheet-bg.svg';
 import { useTasks } from '../context/useTasks';
+import { saveAttachmentBlob } from '../lib/storage';
+import {
+  ATTACHMENT_ACCEPT,
+  formatFileSize,
+  getDocumentBadge,
+  MAX_ATTACHMENTS_PER_TASK,
+  processAttachmentFiles,
+} from '../utils/attachments';
 import {
   formatScheduleDateLabel,
   formatTimeRangeLabel,
@@ -59,9 +67,21 @@ export default function AddTaskSheet() {
   const [description, setDescription] = useState('');
   const [subtasks, setSubtasks] = useState([]);
   const [isSubtaskOpen, setIsSubtaskOpen] = useState(false);
+  const [attachments, setAttachments] = useState([]);
+  const [attachmentError, setAttachmentError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [titleError, setTitleError] = useState('');
 
   const titleInputRef = useRef(null);
+  const attachmentInputRef = useRef(null);
+  const previewUrlsRef = useRef([]);
+
+  useEffect(() => {
+    const urls = previewUrlsRef.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
 
   const handleAddSubtask = (subtaskTitle) => {
     setSubtasks((prev) => [
@@ -75,27 +95,69 @@ export default function AddTaskSheet() {
     setSubtasks((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const handleSubmit = (e) => {
+  const handleAttachmentPick = async (e) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const { items, error } = await processAttachmentFiles(files, attachments.length);
+    setAttachmentError(error);
+
+    if (items.length > 0) {
+      const prepared = items.map((item) => {
+        const previewUrl = item.meta.isImage ? URL.createObjectURL(item.blob) : '';
+        if (previewUrl) previewUrlsRef.current.push(previewUrl);
+        return { ...item, previewUrl };
+      });
+      setAttachments((prev) => [...prev, ...prepared].slice(0, MAX_ATTACHMENTS_PER_TASK));
+    }
+
+    e.target.value = '';
+  };
+
+  const handleRemoveAttachment = (id) => {
+    setAttachmentError('');
+    setAttachments((prev) => {
+      const target = prev.find((item) => item.meta.id === id);
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((item) => item.meta.id !== id);
+    });
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     if (!title.trim()) {
       setTitleError('Judul tugas wajib diisi.');
       titleInputRef.current?.focus();
       return;
     }
 
-    addTask({
-      title,
-      priority,
-      dayDate: schedule.dayDate,
-      fullDate: schedule.fullDate,
-      timeLabel: schedule.timeLabel,
-      startIso: schedule.startIso,
-      endIso: schedule.endIso,
-      description,
-      subtasks,
-    });
-    closeAddTask();
-    showToast('Tugas Ditambahkan');
+    setIsSaving(true);
+    try {
+      for (const item of attachments) {
+        await saveAttachmentBlob(item.meta.id, item.blob);
+      }
+
+      addTask({
+        title,
+        priority,
+        dayDate: schedule.dayDate,
+        fullDate: schedule.fullDate,
+        timeLabel: schedule.timeLabel,
+        startIso: schedule.startIso,
+        endIso: schedule.endIso,
+        description,
+        subtasks,
+        attachments: attachments.map((item) => item.meta),
+      });
+      closeAddTask();
+      showToast('Tugas Ditambahkan');
+    } catch {
+      setAttachmentError('Gagal menyimpan lampiran ke penyimpanan perangkat.');
+      setIsSaving(false);
+    }
   };
 
   const deadlineText = `${formatScheduleDateLabel(
@@ -316,6 +378,80 @@ export default function AddTaskSheet() {
                     </span>
                   </button>
                 </div>
+              </div>
+
+              {/* Lampiran */}
+              <div className="flex flex-col gap-[6px]">
+                <span className="font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#8e9aa8]">
+                  Lampiran
+                </span>
+                <input
+                  ref={attachmentInputRef}
+                  type="file"
+                  multiple
+                  accept={ATTACHMENT_ACCEPT}
+                  onChange={handleAttachmentPick}
+                  className="hidden"
+                />
+                <div className="flex w-full items-start gap-[10px] overflow-x-auto no-scrollbar">
+                  {attachments.map(({ meta, previewUrl }) => {
+                    const badge = getDocumentBadge(meta.name, meta.type);
+                    return (
+                      <div
+                        key={meta.id}
+                        className="relative flex h-[94px] w-[112px] shrink-0 flex-col justify-between overflow-hidden rounded-[10px] border border-[rgba(226,232,240,0.9)] bg-[#f8fafc] p-[7px]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment(meta.id)}
+                          aria-label={`Hapus lampiran ${meta.name}`}
+                          className="absolute top-[4px] right-[4px] z-10 flex size-[18px] cursor-pointer items-center justify-center rounded-full bg-white/95 font-jakarta text-[11px] font-bold text-[#64748b] shadow-sm hover:text-[#dc2626]"
+                        >
+                          ×
+                        </button>
+                        <div className="flex h-[49px] w-full items-center justify-center overflow-hidden rounded-[4px] border border-[rgba(226,232,240,0.9)] bg-white">
+                          {meta.isImage && previewUrl ? (
+                            <img
+                              src={previewUrl}
+                              alt={meta.name}
+                              className="block size-full object-cover"
+                            />
+                          ) : (
+                            <span
+                              className={`rounded-[4px] px-[7px] py-[2px] font-jakarta text-[10px] font-bold ${badge.bgClass} ${badge.textClass}`}
+                            >
+                              {badge.label}
+                            </span>
+                          )}
+                        </div>
+                        <div className="w-full">
+                          <p className="truncate font-jakarta text-[10.5px] font-medium leading-[14px] text-[#151d24]">
+                            {meta.name}
+                          </p>
+                          <p className="font-jakarta text-[9px] leading-[12px] text-[#64748b]">
+                            {formatFileSize(meta.size)}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {attachments.length < MAX_ATTACHMENTS_PER_TASK && (
+                    <button
+                      type="button"
+                      onClick={() => attachmentInputRef.current?.click()}
+                      className="flex h-[94px] w-[98px] shrink-0 cursor-pointer flex-col items-center justify-center gap-[4px] rounded-[10px] border border-dashed border-[rgba(226,232,240,0.9)] text-[#047857] transition-colors hover:border-[#00a86b] hover:bg-[#ecfdf5]/40"
+                    >
+                      <span className="font-jakarta text-[24px] leading-[22px]">+</span>
+                      <span className="font-jakarta text-[11px] leading-[16px]">Tambah</span>
+                    </button>
+                  )}
+                </div>
+                {attachmentError && (
+                  <p className="font-jakarta text-[11px] font-medium text-[#dc2626]">
+                    {attachmentError}
+                  </p>
+                )}
               </div>
             </div>
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import iconArrowLeft from '../assets/icon-arrow-left.svg';
 import iconAttachmentImg from '../assets/icon-attachment-img.svg';
@@ -9,6 +9,14 @@ import iconClockSlate from '../assets/icon-clock-slate.svg';
 import ConfirmCompleteModal from '../components/ConfirmCompleteModal';
 import SchedulePickerModal from '../components/SchedulePickerModal';
 import { useTasks } from '../context/useTasks';
+import { getAttachmentBlob, saveAttachmentBlob } from '../lib/storage';
+import {
+  ATTACHMENT_ACCEPT,
+  formatFileSize,
+  getDocumentBadge,
+  MAX_ATTACHMENTS_PER_TASK,
+  processAttachmentFiles,
+} from '../utils/attachments';
 import {
   formatScheduleDateLabel,
   getDefaultSchedule,
@@ -56,27 +64,54 @@ function parseTaskSchedule(task) {
   };
 }
 
-function AttachmentPreviewCard() {
-  return (
-    <div className="flex h-[112px] min-w-0 flex-1 items-center justify-center gap-[3.5px] overflow-hidden rounded-[16px] border border-[rgba(253,230,138,0.5)] bg-[rgba(254,215,102,0.25)] px-[14px] py-[11px] shadow-[0px_4px_20px_-2px_rgba(15,23,42,0.04),0px_2px_6px_-1px_rgba(15,23,42,0.02)]">
-      <div className="flex h-[96px] w-[64px] shrink-0 -rotate-1 flex-col items-start rounded-[8px] border border-[#f1f5f9] bg-white p-[5px] drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-        <div className="flex h-[32px] w-full items-center justify-center rounded-[4px] bg-[#f1f5f9]">
-          <img src={iconAttachmentImg} alt="" className="block size-[16px]" />
-        </div>
-        <div className="mt-[4px] h-[6px] w-[40px] rounded-full bg-[#e2e8f0]" />
-        <div className="mt-[4px] h-[4px] w-[27px] rounded-full bg-[#f1f5f9]" />
-        <div className="mt-[4px] h-[12px] w-full rounded-[2px] bg-[rgba(251,191,36,0.8)]" />
-      </div>
+function TaskAttachmentCard({ attachment, previewUrl, onOpen, onDelete }) {
+  const badge = getDocumentBadge(attachment.name, attachment.type);
 
-      <div className="flex h-[96px] w-[64px] shrink-0 rotate-2 flex-col items-start rounded-[8px] border border-[#f1f5f9] bg-white p-[5px] drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
-        <div className="h-[12px] w-full rounded-[2px] bg-[#f1f5f9]" />
-        <div className="mt-[4px] flex w-full gap-[4px]">
-          <div className="h-[16px] flex-1 rounded-[4px] bg-[#d1fae5]" />
-          <div className="h-[16px] flex-1 rounded-[4px] bg-[#ffe4e6]" />
+  return (
+    <div className="relative flex h-[118px] min-w-0 flex-col justify-between overflow-hidden rounded-[16px] border border-[rgba(253,230,138,0.5)] bg-[rgba(254,215,102,0.25)] p-[10px] shadow-[0px_4px_20px_-2px_rgba(15,23,42,0.04),0px_2px_6px_-1px_rgba(15,23,42,0.02)]">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete(attachment.id);
+        }}
+        aria-label={`Hapus lampiran ${attachment.name}`}
+        className="absolute top-[6px] right-[6px] z-10 flex size-[22px] cursor-pointer items-center justify-center rounded-full bg-white/95 font-jakarta text-[12px] font-bold text-[#64748b] shadow-sm hover:text-[#dc2626]"
+      >
+        ×
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onOpen(attachment)}
+        className="flex min-h-0 flex-1 cursor-pointer flex-col items-start justify-between gap-[6px] text-left"
+      >
+        <div className="flex h-[64px] w-full items-center justify-center overflow-hidden rounded-[10px] border border-[#f1f5f9] bg-white">
+          {attachment.isImage && previewUrl ? (
+            <img
+              src={previewUrl}
+              alt={attachment.name}
+              className="block size-full object-cover"
+            />
+          ) : attachment.isImage ? (
+            <img src={iconAttachmentImg} alt="" className="block size-[20px]" />
+          ) : (
+            <span
+              className={`rounded-[6px] px-[10px] py-[4px] font-jakarta text-[11px] font-bold ${badge.bgClass} ${badge.textClass}`}
+            >
+              {badge.label}
+            </span>
+          )}
         </div>
-        <div className="mt-[4px] h-[4px] w-full rounded-full bg-[#f1f5f9]" />
-        <div className="mt-[4px] h-[4px] w-[36px] rounded-full bg-[#f1f5f9]" />
-      </div>
+        <div className="w-full">
+          <p className="truncate font-jakarta text-[11.5px] font-semibold leading-[15px] text-[#1e293b]">
+            {attachment.name}
+          </p>
+          <p className="font-jakarta text-[10px] leading-[13px] text-[#64748b]">
+            {formatFileSize(attachment.size)}
+          </p>
+        </div>
+      </button>
     </div>
   );
 }
@@ -84,13 +119,57 @@ function AttachmentPreviewCard() {
 export default function DetailTugasPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { tasks, toggleSubtask, completeTask, rescheduleTask, showToast } =
-    useTasks();
+  const {
+    tasks,
+    toggleSubtask,
+    completeTask,
+    rescheduleTask,
+    addTaskAttachments,
+    removeTaskAttachment,
+    showToast,
+  } = useTasks();
 
   const task = tasks.find((t) => t.id === id);
 
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
+  const [previewUrls, setPreviewUrls] = useState({});
+  const [previewModal, setPreviewModal] = useState(null);
+  const [attachmentError, setAttachmentError] = useState('');
+  const attachmentInputRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const createdUrls = [];
+    const attachments = Array.isArray(task?.attachments) ? task.attachments : [];
+
+    async function loadPreviews() {
+      const nextMap = {};
+      for (const att of attachments) {
+        if (!att.isImage) continue;
+        try {
+          const blob = await getAttachmentBlob(att.id);
+          if (blob && !cancelled) {
+            const url = URL.createObjectURL(blob);
+            createdUrls.push(url);
+            nextMap[att.id] = url;
+          }
+        } catch {
+          // Ignore individual preview read failures
+        }
+      }
+      if (!cancelled) {
+        setPreviewUrls(nextMap);
+      }
+    }
+
+    loadPreviews();
+
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [task?.attachments]);
 
   if (!task) {
     return (
@@ -150,6 +229,63 @@ export default function DetailTugasPage() {
     rescheduleTask(task.id, nextSchedule);
     setIsRescheduleOpen(false);
     showToast('Jadwal Diperbarui');
+  };
+
+  const attachments = Array.isArray(task.attachments) ? task.attachments : [];
+
+  const handleAddAttachments = async (e) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const { items, error } = await processAttachmentFiles(files, attachments.length);
+    setAttachmentError(error);
+
+    if (items.length > 0) {
+      try {
+        for (const item of items) {
+          await saveAttachmentBlob(item.meta.id, item.blob);
+        }
+        addTaskAttachments(
+          task.id,
+          items.map((item) => item.meta),
+        );
+        showToast('Lampiran ditambahkan');
+      } catch {
+        setAttachmentError('Gagal menyimpan lampiran.');
+      }
+    }
+
+    e.target.value = '';
+  };
+
+  const handleOpenAttachment = async (attachment) => {
+    try {
+      const blob = await getAttachmentBlob(attachment.id);
+      if (!blob) {
+        showToast('File lampiran tidak ditemukan');
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      if (attachment.isImage) {
+        setPreviewModal({ url, name: attachment.name });
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.name;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      showToast('Gagal membuka lampiran');
+    }
+  };
+
+  const handleRemoveAttachment = (attachmentId) => {
+    setAttachmentError('');
+    removeTaskAttachment(task.id, attachmentId);
+    showToast('Lampiran dihapus');
   };
 
   return (
@@ -278,16 +414,65 @@ export default function DetailTugasPage() {
           )}
         </section>
 
-        {/* Lampiran */}
-        <section aria-label="Lampiran" className="flex flex-col gap-[10px]">
-          <h3 className="font-jakarta text-[12px] font-bold leading-[16px] tracking-[0.6px] uppercase text-[#94a3b8]">
-            LAMPIRAN
-          </h3>
-          <div className="flex w-full items-start gap-[12px]">
-            <AttachmentPreviewCard />
-            <AttachmentPreviewCard />
+        <input
+          ref={attachmentInputRef}
+          type="file"
+          multiple
+          accept={ATTACHMENT_ACCEPT}
+          onChange={handleAddAttachments}
+          className="hidden"
+        />
+
+        {/* Lampiran (hanya tampil bila tugas memiliki lampiran) */}
+        {attachments.length > 0 ? (
+          <section aria-label="Lampiran" className="flex flex-col gap-[10px]">
+            <div className="flex items-center justify-between">
+              <h3 className="font-jakarta text-[12px] font-bold leading-[16px] tracking-[0.6px] uppercase text-[#94a3b8]">
+                LAMPIRAN
+              </h3>
+              {attachments.length < MAX_ATTACHMENTS_PER_TASK && (
+                <button
+                  type="button"
+                  onClick={() => attachmentInputRef.current?.click()}
+                  className="cursor-pointer font-jakarta text-[11px] font-semibold text-[#0fa968] hover:underline"
+                >
+                  + Tambah
+                </button>
+              )}
+            </div>
+            <div className="grid w-full grid-cols-2 gap-[12px]">
+              {attachments.map((att) => (
+                <TaskAttachmentCard
+                  key={att.id}
+                  attachment={att}
+                  previewUrl={previewUrls[att.id]}
+                  onOpen={handleOpenAttachment}
+                  onDelete={handleRemoveAttachment}
+                />
+              ))}
+            </div>
+            {attachmentError && (
+              <p className="font-jakarta text-[11px] font-medium text-[#dc2626]">
+                {attachmentError}
+              </p>
+            )}
+          </section>
+        ) : (
+          <div className="flex flex-col gap-[6px]">
+            <button
+              type="button"
+              onClick={() => attachmentInputRef.current?.click()}
+              className="flex w-full cursor-pointer items-center justify-center gap-[6px] rounded-[14px] border border-dashed border-[#cbd5e1] py-[11px] font-jakarta text-[12px] font-semibold text-[#047857] transition-colors hover:border-[#0fa968] hover:bg-[#ecfdf5]/50"
+            >
+              <span>+ Tambah Lampiran</span>
+            </button>
+            {attachmentError && (
+              <p className="font-jakarta text-[11px] font-medium text-[#dc2626]">
+                {attachmentError}
+              </p>
+            )}
           </div>
-        </section>
+        )}
       </div>
 
       {/* Bottom Action Footer */}
@@ -340,6 +525,45 @@ export default function DetailTugasPage() {
           onClose={() => setIsRescheduleOpen(false)}
           onSave={handleSaveReschedule}
         />
+      )}
+
+      {previewModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Pratinjau ${previewModal.name}`}
+          onClick={() => {
+            URL.revokeObjectURL(previewModal.url);
+            setPreviewModal(null);
+          }}
+        >
+          <div
+            className="relative flex max-h-[85dvh] w-full max-w-[360px] flex-col overflow-hidden rounded-[20px] bg-white p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <p className="truncate font-jakarta text-[13px] font-bold text-[#0f172a]">
+                {previewModal.name}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  URL.revokeObjectURL(previewModal.url);
+                  setPreviewModal(null);
+                }}
+                className="cursor-pointer rounded-full bg-[#f1f5f9] px-2.5 py-1 font-jakarta text-[12px] font-bold text-[#475569]"
+              >
+                Tutup
+              </button>
+            </div>
+            <img
+              src={previewModal.url}
+              alt={previewModal.name}
+              className="max-h-[70dvh] w-full rounded-[12px] object-contain bg-[#f8fafc]"
+            />
+          </div>
+        </div>
       )}
     </div>
   );

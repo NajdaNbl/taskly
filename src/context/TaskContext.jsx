@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { INITIAL_TASKS } from '../data/initialTasks';
 import {
+  deleteAttachmentBlob,
+  deleteAttachmentBlobs,
   getStoredProfile,
   getStoredSelectedDay,
   getStoredTasks,
@@ -143,6 +145,7 @@ export function TaskProvider({ children }) {
     endIso,
     description = '',
     subtasks = [],
+    attachments = [],
     progress = 0,
   }) => {
     const resolvedAccent = accent || PRIORITY_TO_ACCENT[priority] || 'orange';
@@ -176,6 +179,7 @@ export function TaskProvider({ children }) {
       iconType: iconByAccent[resolvedAccent] || 'target',
       description: description.trim(),
       subtasks: normalizedSubtasks,
+      attachments: Array.isArray(attachments) ? attachments : [],
       ...(subtasksTotal ? { subtasksTotal, subtasksDone: 0 } : {}),
       progress: Number(progress) || 0,
       status: resolvedStatus,
@@ -319,7 +323,39 @@ export function TaskProvider({ children }) {
     );
   };
 
+  const addTaskAttachments = (taskId, newMetas = []) => {
+    if (!Array.isArray(newMetas) || newMetas.length === 0) return;
+    setTasks((prev) =>
+      prev.map((task) => {
+        if (task.id !== taskId) return task;
+        const current = Array.isArray(task.attachments) ? task.attachments : [];
+        return {
+          ...task,
+          attachments: [...current, ...newMetas].slice(0, 5),
+        };
+      }),
+    );
+  };
+
+  const removeTaskAttachment = (taskId, attachmentId) => {
+    deleteAttachmentBlob(attachmentId).catch(() => {});
+    setTasks((prev) =>
+      prev.map((task) => {
+        if (task.id !== taskId) return task;
+        const current = Array.isArray(task.attachments) ? task.attachments : [];
+        return {
+          ...task,
+          attachments: current.filter((att) => att.id !== attachmentId),
+        };
+      }),
+    );
+  };
+
   const deleteTask = (id) => {
+    const target = tasks.find((task) => task.id === id);
+    if (target && Array.isArray(target.attachments) && target.attachments.length > 0) {
+      deleteAttachmentBlobs(target.attachments.map((att) => att.id)).catch(() => {});
+    }
     setTasks((prev) => prev.filter((task) => task.id !== id));
   };
 
@@ -348,6 +384,8 @@ export function TaskProvider({ children }) {
         completeTask,
         rescheduleTask,
         toggleTaskComplete,
+        addTaskAttachments,
+        removeTaskAttachment,
         deleteTask,
         resetTasks,
         onboardingStage,

@@ -179,3 +179,98 @@ export function shouldAutoLogin() {
   const accounts = getStoredAccounts();
   return accounts.some((acc) => acc.id === session.currentUserId);
 }
+
+const ATTACHMENT_DB_NAME = 'taskly_attachments_db';
+const ATTACHMENT_STORE_NAME = 'attachments';
+
+function openAttachmentDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined' || !window.indexedDB) {
+      reject(new Error('IndexedDB tidak tersedia'));
+      return;
+    }
+    const request = window.indexedDB.open(ATTACHMENT_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(ATTACHMENT_STORE_NAME)) {
+        db.createObjectStore(ATTACHMENT_STORE_NAME, { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Gagal membuka IndexedDB'));
+  });
+}
+
+export async function saveAttachmentBlob(id, blob) {
+  const db = await openAttachmentDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ATTACHMENT_STORE_NAME, 'readwrite');
+    tx.objectStore(ATTACHMENT_STORE_NAME).put({
+      id,
+      blob,
+      mimeType: blob.type || 'application/octet-stream',
+      updatedAt: Date.now(),
+    });
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || new Error('Gagal menyimpan lampiran'));
+    };
+  });
+}
+
+export async function getAttachmentBlob(id) {
+  if (!id) return null;
+  const db = await openAttachmentDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ATTACHMENT_STORE_NAME, 'readonly');
+    const req = tx.objectStore(ATTACHMENT_STORE_NAME).get(id);
+    req.onsuccess = () => {
+      db.close();
+      resolve(req.result?.blob || null);
+    };
+    req.onerror = () => {
+      db.close();
+      reject(req.error || new Error('Gagal membaca lampiran'));
+    };
+  });
+}
+
+export async function deleteAttachmentBlob(id) {
+  if (!id) return;
+  const db = await openAttachmentDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ATTACHMENT_STORE_NAME, 'readwrite');
+    tx.objectStore(ATTACHMENT_STORE_NAME).delete(id);
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || new Error('Gagal menghapus lampiran'));
+    };
+  });
+}
+
+export async function deleteAttachmentBlobs(ids = []) {
+  const validIds = (ids || []).filter(Boolean);
+  if (validIds.length === 0) return;
+  const db = await openAttachmentDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ATTACHMENT_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(ATTACHMENT_STORE_NAME);
+    validIds.forEach((id) => store.delete(id));
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || new Error('Gagal menghapus lampiran'));
+    };
+  });
+}

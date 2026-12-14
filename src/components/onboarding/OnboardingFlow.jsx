@@ -2,13 +2,16 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import countrysideFullWebp from '../../assets/countryside-full.webp';
 import { useTasks } from '../../context/useTasks';
-
-const EASE_SMOOTH = [0.4, 0, 0.2, 1];
+import {
+  FIGMA_EASE_OUT,
+  FIGMA_SPRING_QUICK,
+  FIGMA_SPRING_SLOW_1250,
+} from '../../utils/figmaMotion';
 
 export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin }) {
   const { loginUser, registerUser } = useTasks();
 
-  const [layoutDuration, setLayoutDuration] = useState(0.6);
+  const [cardLayoutTransition, setCardLayoutTransition] = useState(FIGMA_SPRING_SLOW_1250);
 
   // Login / Register state
   const [authTab, setAuthTab] = useState('masuk'); // 'masuk' | 'daftar'
@@ -21,12 +24,12 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
   const [formError, setFormError] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
 
-  // Splash auto-advance (~2.5s)
+  // Splash auto-advance (Figma AFTER_TIMEOUT: 3000ms)
   useEffect(() => {
     if (stage !== 'splash') return undefined;
     const timer = setTimeout(() => {
       onCompleteSplash();
-    }, 2500);
+    }, 3000);
     return () => clearTimeout(timer);
   }, [stage, onCompleteSplash]);
 
@@ -96,13 +99,13 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-white">
-      {/* Single full-screen illustration: fills 100dvh on Splash, slides up smoothly to Welcome/Login position and stays fixed between Welcome & Login */}
+      {/* Single full-screen illustration: fills 100dvh on Splash, slides up smoothly to Welcome/Login position (600ms EASE_OUT) and stays fixed between Welcome & Login */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-dvh w-full"
         initial={false}
         animate={{ y: isSplash ? '0%' : '-42.3%' }}
-        transition={{ duration: 0.6, ease: EASE_SMOOTH }}
+        transition={{ duration: 0.6, ease: FIGMA_EASE_OUT }}
       >
         <img
           src={countrysideFullWebp}
@@ -117,13 +120,13 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
           <motion.div
             key="splash-branding"
             initial={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.45, ease: EASE_SMOOTH } }}
+            exit={{ opacity: 0, transition: { duration: 0.6, ease: FIGMA_EASE_OUT } }}
             className="pointer-events-none absolute inset-x-0 top-[17.5%] z-10 flex flex-col items-center px-6 text-center"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6, ease: EASE_SMOOTH }}
+              transition={{ duration: 0.6, ease: FIGMA_EASE_OUT }}
               className="flex flex-col items-center"
             >
               <div className="relative mb-3.5 flex items-center justify-center">
@@ -166,7 +169,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
             <motion.p
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3, ease: EASE_SMOOTH }}
+              transition={{ duration: 0.5, delay: 0.3, ease: FIGMA_EASE_OUT }}
               className="font-jakarta mt-2.5 text-[14px] font-medium tracking-[0.01em] text-white/95"
             >
               Plan. Organize. Get it Done.
@@ -181,12 +184,13 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
           <motion.div
             key="onboarding-card"
             layout
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
+            initial={{ opacity: 0, y: '100%' }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: '100%' }}
             transition={{
-              y: { duration: 0.6, ease: EASE_SMOOTH },
-              layout: { duration: layoutDuration, ease: EASE_SMOOTH },
+              y: { duration: 0.6, ease: FIGMA_EASE_OUT },
+              opacity: { duration: 0.6, ease: FIGMA_EASE_OUT },
+              layout: cardLayoutTransition,
             }}
             className="no-scrollbar absolute inset-x-0 bottom-0 z-20 max-h-[85dvh] overflow-y-auto rounded-tl-[38px] rounded-tr-[38px] bg-white px-[32px] pt-[28px] pb-[max(28px,env(safe-area-inset-bottom))] drop-shadow-[0px_-12px_16px_rgba(0,0,0,0.08)]"
           >
