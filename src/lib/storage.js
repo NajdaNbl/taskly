@@ -2,9 +2,42 @@ const STORAGE_KEYS = {
   TASKS: 'taskly_tasks_v1',
   SELECTED_DAY: 'taskly_selected_day_v1',
   PROFILE: 'taskly_profile_v1',
+  LANGUAGE: 'taskly_language_v1',
   ACCOUNTS: 'taskly_accounts_v1',
   AUTH_SESSION: 'taskly_auth_session_v1',
 };
+
+export function detectInitialLanguage() {
+  if (typeof navigator !== 'undefined') {
+    const raw =
+      navigator.language ||
+      (Array.isArray(navigator.languages) ? navigator.languages[0] : '') ||
+      '';
+    const lower = raw.toLowerCase();
+    if (lower.startsWith('en')) return 'English';
+    if (lower.startsWith('id')) return 'Indonesia';
+  }
+  return 'Indonesia';
+}
+
+export function getStoredLanguage(fallback = detectInitialLanguage()) {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.LANGUAGE);
+    if (raw === 'English' || raw === 'Indonesia') return raw;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveStoredLanguage(language) {
+  if (language !== 'English' && language !== 'Indonesia') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.LANGUAGE, language);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function readJson(key, fallback) {
   try {
@@ -53,11 +86,22 @@ export function saveStoredSelectedDay(day) {
 
 export function getStoredProfile(fallback) {
   const parsed = readJson(STORAGE_KEYS.PROFILE, null);
-  return parsed && typeof parsed === 'object' ? { ...fallback, ...parsed } : fallback;
+  const storedLang = getStoredLanguage(fallback?.language || detectInitialLanguage());
+  if (parsed && typeof parsed === 'object') {
+    return {
+      ...fallback,
+      ...parsed,
+      language: parsed.language || storedLang,
+    };
+  }
+  return { ...fallback, language: storedLang };
 }
 
 export function saveStoredProfile(profile) {
   writeJson(STORAGE_KEYS.PROFILE, profile);
+  if (profile?.language) {
+    saveStoredLanguage(profile.language);
+  }
 }
 
 export function getStoredAccounts() {

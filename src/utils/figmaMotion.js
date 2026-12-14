@@ -27,3 +27,27 @@ export const FIGMA_SPRING_QUICK = {
   stiffness: 300,
   damping: 20,
 };
+
+// Symmetric open & close transitions for bottom sheets, backdrops, and centered popups
+export const SHEET_TRANSITION = {
+  duration: 0.32,
+  ease: EASE_SMOOTH,
+};
+
+export const OVERLAY_TRANSITION = {
+  duration: 0.28,
+  ease: FIGMA_EASE_OUT,
+};
+
+export const POPUP_TRANSITION = {
+  duration: 0.22,
+  ease: EASE_SMOOTH,
+};
+
+export const INSTANT_TRANSITION = {
+  duration: 0,
+};
+
+// Drag-down dismissal thresholds for mobile bottom sheets
+export const SHEET_DRAG_CLOSE_OFFSET = 100;
+export const SHEET_DRAG_CLOSE_VELOCITY = 500;

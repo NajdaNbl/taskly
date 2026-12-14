@@ -1,4 +1,6 @@
 import { Component } from 'react';
+import { translate } from '../i18n';
+import { detectInitialLanguage, getStoredLanguage } from '../lib/storage';
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -20,6 +22,7 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (this.state.hasError) {
+      const lang = getStoredLanguage(detectInitialLanguage());
       return (
         <div className="flex min-h-dvh w-full justify-center bg-[#f1f5f9]">
           <div className="flex min-h-dvh w-full max-w-[393px] flex-col items-center justify-center bg-white px-8 text-center shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
@@ -35,17 +38,17 @@ export default class ErrorBoundary extends Component {
               </svg>
             </div>
             <h1 className="font-jakarta text-[20px] font-bold leading-snug text-[#0f172a]">
-              Terjadi Kesalahan
+              {translate(lang, 'errorBoundary.title')}
             </h1>
             <p className="font-jakarta mt-2 text-[13.5px] leading-relaxed text-[#64748b]">
-              Maaf, terjadi kendala saat menampilkan halaman ini. Silakan muat ulang aplikasi untuk melanjutkan.
+              {translate(lang, 'errorBoundary.description')}
             </p>
             <button
               type="button"
               onClick={this.handleReload}
               className="font-jakarta mt-6 cursor-pointer rounded-[12px] bg-[#0fa968] px-6 py-3 text-[14px] font-bold text-white shadow-[0px_10px_24px_-4px_rgba(15,169,104,0.45)] transition-transform active:scale-95"
             >
-              Muat ulang
+              {translate(lang, 'errorBoundary.reload')}
             </button>
           </div>
         </div>

@@ -4,12 +4,13 @@ import iconSubtasksSlate from '../assets/icon-subtasks-slate.svg';
 import iconSubtasksWhite from '../assets/icon-subtasks-white.svg';
 import WeeklyCalendarStrip from '../components/WeeklyCalendarStrip';
 import { useTasks } from '../context/useTasks';
+import { useT } from '../i18n';
 import {
   doesTaskMatchDate,
+  formatFullDateHeading,
   getDeviceWeekStrip,
   getTodayParts,
   isPastCalendarDate,
-  MONTH_NAMES_ID,
 } from '../utils/calendarDates';
 
 const LEFT_BAR_COLOR = {
@@ -46,9 +47,10 @@ function isTaskOngoingNow(task, nowMinutes) {
 
 export default function JadwalPage() {
   const { tasks, selectedDay, setSelectedDay, openAddTask } = useTasks();
+  const { t, locale } = useT();
   const navigate = useNavigate();
 
-  const weekDays = useMemo(() => getDeviceWeekStrip(5), []);
+  const weekDays = useMemo(() => getDeviceWeekStrip(5, locale), [locale]);
   const today = useMemo(() => getTodayParts(), []);
 
   const selectedDayInfo = useMemo(() => {
@@ -81,14 +83,19 @@ export default function JadwalPage() {
       .sort((a, b) => getTimeRange(a.timeLabel).startMin - getTimeRange(b.timeLabel).startMin);
   }, [tasks, selectedDayInfo]);
 
-  const dateHeading = `${selectedDayInfo.longLabel}, ${selectedDayInfo.dayNumber} ${MONTH_NAMES_ID[selectedDayInfo.monthIndex]} ${selectedDayInfo.year}`;
+  const dateHeading = formatFullDateHeading(
+    selectedDayInfo.year,
+    selectedDayInfo.monthIndex,
+    selectedDayInfo.dayNumber,
+    locale,
+  );
 
   return (
     <div className="flex w-full flex-col bg-white">
       {/* Header Bar */}
       <div className="flex w-full items-center justify-center bg-white px-[24px] py-[10px]">
         <h1 className="font-montserrat text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#0f172a]">
-          Jadwal
+          {t('schedule.title')}
         </h1>
       </div>
 
@@ -108,7 +115,7 @@ export default function JadwalPage() {
 
         {/* Schedule Timeline View */}
         <section
-          aria-label="Timeline Jadwal"
+          aria-label={t('schedule.timelineAria')}
           className="flex w-full flex-col gap-[20px] pt-[4px] pb-[16px]"
         >
           {/* Current Time Marker Line */}
@@ -135,17 +142,17 @@ export default function JadwalPage() {
           {sortedTasksForDay.length === 0 ? (
             <div className="flex flex-col items-center gap-[10px] rounded-[20px] border border-[#d1fae5] bg-[#ecfdf5]/60 p-[24px] text-center">
               <p className="font-montserrat text-[14px] font-bold text-[#0f172a]">
-                Belum ada jadwal di hari ini
+                {t('schedule.emptyTitle')}
               </p>
               <p className="font-jakarta text-[12px] text-[#64748b]">
-                Tambahkan tugas untuk mengisi timeline jadwal pada tanggal ini.
+                {t('schedule.emptySubtitle')}
               </p>
               <button
                 type="button"
                 onClick={openAddTask}
                 className="mt-[2px] cursor-pointer rounded-full bg-[#0fa968] px-[18px] py-[9px] font-montserrat text-[12px] font-semibold text-white shadow-[0px_4px_12px_rgba(15,169,104,0.3)] transition-transform active:scale-95"
               >
-                Tambah tugas
+                {t('schedule.addTask')}
               </button>
             </div>
           ) : (
@@ -189,7 +196,7 @@ export default function JadwalPage() {
                           className="block size-[16px] shrink-0"
                         />
                         <span className="font-montserrat text-[12px] font-medium leading-[16px] text-white/90">
-                          {subtaskCount} Subtugas
+                          {t('common.subtasksCount', { count: subtaskCount })}
                         </span>
                       </div>
                     </button>
@@ -227,7 +234,7 @@ export default function JadwalPage() {
                       </p>
                       {isOverdue && (
                         <span className="mt-[8px] inline-flex self-start rounded-full bg-[#ffe4e6] px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#dc2626] shadow-[0px_2px_8px_-1px_rgba(2,132,199,0.08)]">
-                          TERLAMBAT
+                          {t('status.overdue')}
                         </span>
                       )}
                       <div className="mt-[8px] flex w-full items-center justify-end gap-[6px]">
@@ -237,7 +244,7 @@ export default function JadwalPage() {
                           className="block size-[16px] shrink-0"
                         />
                         <span className="font-montserrat text-[12px] font-medium leading-[16px] text-[#64748b]">
-                          {subtaskCount} Subtugas
+                          {t('common.subtasksCount', { count: subtaskCount })}
                         </span>
                       </div>
                     </div>

@@ -71,7 +71,12 @@ export function compressImageBlob(file, maxSide = 1280, quality = 0.84) {
   });
 }
 
-export async function processAttachmentFiles(fileList, existingCount = 0) {
+export async function processAttachmentFiles(fileList, existingCount = 0, options = {}) {
+  const {
+    maxCountMessage = `Maksimal ${MAX_ATTACHMENTS_PER_TASK} lampiran per tugas.`,
+    maxSizeMessage = 'Ukuran file maksimal 5 MB per file.',
+    fallbackPrefix = 'Lampiran',
+  } = options;
   const files = Array.from(fileList || []);
   if (files.length === 0) return { items: [], error: '' };
 
@@ -79,7 +84,7 @@ export async function processAttachmentFiles(fileList, existingCount = 0) {
   if (existingCount >= MAX_ATTACHMENTS_PER_TASK) {
     return {
       items: [],
-      error: `Maksimal ${MAX_ATTACHMENTS_PER_TASK} lampiran per tugas.`,
+      error: maxCountMessage,
     };
   }
 
@@ -87,14 +92,14 @@ export async function processAttachmentFiles(fileList, existingCount = 0) {
   let candidateFiles = files;
   if (files.length > remainingSlots) {
     candidateFiles = files.slice(0, remainingSlots);
-    error = `Maksimal ${MAX_ATTACHMENTS_PER_TASK} lampiran per tugas.`;
+    error = maxCountMessage;
   }
 
   const items = [];
   for (let idx = 0; idx < candidateFiles.length; idx += 1) {
     const file = candidateFiles[idx];
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      error = 'Ukuran file maksimal 5 MB per file.';
+      error = maxSizeMessage;
       continue;
     }
 
@@ -105,7 +110,7 @@ export async function processAttachmentFiles(fileList, existingCount = 0) {
     items.push({
       meta: {
         id,
-        name: file.name || `Lampiran-${idx + 1}`,
+        name: file.name || `${fallbackPrefix}-${idx + 1}`,
         type: storedBlob.type || file.type || 'application/octet-stream',
         size: storedBlob.size,
         isImage,

@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useTasks } from '../context/useTasks';
 import { WEEKLY_BAR_DAYS } from '../data/initialTasks';
+import { useT } from '../i18n';
+import { getWeekdayNarrowMondayFirst } from '../utils/calendarDates';
 
 export default function WeeklyEvaluationCard() {
   const { tasks } = useTasks();
+  const { t, locale } = useT();
   const [selectedBarId, setSelectedBarId] = useState(null);
 
   const completedTasks = useMemo(
@@ -27,11 +30,14 @@ export default function WeeklyEvaluationCard() {
     const maxHours = Math.max(...values, 1);
     const total = values.reduce((acc, v) => acc + v, 0);
 
-    const computedDays = WEEKLY_BAR_DAYS.map((day) => {
+    const narrowLabels = getWeekdayNarrowMondayFirst(locale);
+
+    const computedDays = WEEKLY_BAR_DAYS.map((day, idx) => {
       const hours = hoursByDay[day.dayDate] || 0;
       const heightPx = hours > 0 ? Math.max(14, Math.round((hours / maxHours) * 65 * 100) / 100) : 6;
       return {
         ...day,
+        label: narrowLabels[idx],
         hours,
         heightPx,
       };
@@ -47,14 +53,14 @@ export default function WeeklyEvaluationCard() {
       totalHours: Number(total.toFixed(1)),
       maxDayId: topDay?.id || 'sel',
     };
-  }, [completedTasks]);
+  }, [completedTasks, locale]);
 
   const activeBarId = selectedBarId || maxDayId;
   const isEmpty = completedTasks.length === 0;
 
   return (
     <section
-      aria-label="Evaluasi Belajar Mingguan"
+      aria-label={t('evaluation.ariaLabel')}
       className="relative flex w-full flex-col gap-[12px] overflow-hidden rounded-[16px] p-[16px] shadow-[0px_4px_6px_-1px_rgba(0,0,0,0.1),0px_2px_4px_-2px_rgba(0,0,0,0.1)]"
       style={{
         backgroundImage:
@@ -68,16 +74,16 @@ export default function WeeklyEvaluationCard() {
 
       <div className="flex flex-col gap-[5px]">
         <h2 className="font-jakarta text-[14px] font-bold leading-[17.5px] text-white">
-          Evaluasi Belajar Minggu Ini
+          {t('evaluation.title')}
         </h2>
         <p className="font-jakarta text-[11px] font-normal leading-[16.5px] text-[rgba(255,255,255,0.8)]">
           {isEmpty ? (
-            <span>0 jam terpakai minggu ini</span>
+            <span>{t('evaluation.zeroHours')}</span>
           ) : (
             <>
-              <span>{totalHours} jam terpakai  </span>
+              <span>{t('evaluation.hoursUsed', { hours: totalHours })}  </span>
               <span className="font-bold text-[#fde68a]">
-                {completedTasks.length} tugas selesai
+                {t('evaluation.tasksDone', { count: completedTasks.length })}
               </span>
             </>
           )}
@@ -88,7 +94,7 @@ export default function WeeklyEvaluationCard() {
         {isEmpty ? (
           <div className="flex h-[96px] w-full items-center justify-center px-[8px] text-center">
             <p className="font-jakarta text-[12px] font-normal leading-[18px] text-white/90">
-              Belum ada data. Selesaikan tugas pertamamu untuk melihat grafik.
+              {t('evaluation.emptyData')}
             </p>
           </div>
         ) : (
@@ -101,7 +107,7 @@ export default function WeeklyEvaluationCard() {
                   type="button"
                   onClick={() => setSelectedBarId(day.id)}
                   className="flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end gap-[6px] focus:outline-none"
-                  aria-label={`${day.label}: ${day.hours} jam`}
+                  aria-label={t('evaluation.barAria', { day: day.label, hours: day.hours })}
                 >
                   <span
                     className={`font-jakarta text-[9px] leading-[9px] whitespace-nowrap ${
@@ -110,7 +116,7 @@ export default function WeeklyEvaluationCard() {
                         : 'font-normal text-white opacity-80'
                     }`}
                   >
-                    {day.hours}j
+                    {t('evaluation.hourShort', { hours: day.hours })}
                   </span>
                   <div
                     className={`w-full transition-all duration-200 ${

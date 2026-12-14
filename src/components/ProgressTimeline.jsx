@@ -1,6 +1,7 @@
 import iconProgressAlert from '../assets/icon-progress-alert.svg';
 import iconProgressCheck from '../assets/icon-progress-check.svg';
 import iconProgressClock from '../assets/icon-progress-clock.svg';
+import { useT } from '../i18n';
 
 const STATUS_STYLE = {
   in_progress: {
@@ -18,20 +19,28 @@ const STATUS_STYLE = {
 };
 
 export default function ProgressTimeline({ items = [], onToggleItem }) {
+  const { t } = useT();
+
+  const getLocalizedNote = (item) => {
+    if (item.status === 'completed') return t('timeline.noteCompleted');
+    if (item.status === 'overdue') return t('timeline.noteOverdue');
+    return t('timeline.noteInProgress');
+  };
+
   return (
     <section
-      aria-label="Progres tugas"
+      aria-label={t('timeline.ariaLabel')}
       className="flex w-full flex-col gap-[12px]"
     >
       <h2 className="font-montserrat text-[20px] font-bold leading-[28px] tracking-[-0.5px] text-[#0f172a]">
-        Progres
+        {t('timeline.title')}
       </h2>
 
       {items.length === 0 ? (
         <div className="flex w-full flex-col gap-[10px] rounded-[16px] border border-[#e2e8f0]/80 bg-[#f8fafc] p-[16px]">
           <div className="flex items-center justify-between">
             <span className="font-montserrat text-[12px] font-semibold text-[#1e293b]">
-              Progres Hari Ini
+              {t('timeline.todayProgress')}
             </span>
             <span className="font-montserrat text-[12px] font-bold text-[#0fa968]">
               0%
@@ -43,10 +52,10 @@ export default function ProgressTimeline({ items = [], onToggleItem }) {
             aria-valuenow={0}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="Progres keseluruhan 0%"
+            aria-label={t('timeline.overallProgressAria')}
           />
           <p className="font-jakarta text-[11px] text-[#64748b]">
-            Belum ada aktivitas tugas yang tercatat.
+            {t('timeline.emptyActivity')}
           </p>
         </div>
       ) : (
@@ -86,7 +95,7 @@ export default function ProgressTimeline({ items = [], onToggleItem }) {
                         {item.title}
                       </h4>
                       <p className="truncate font-montserrat text-[11px] font-medium leading-[16.5px] text-[#94a3b8]">
-                        {item.timelineNote}
+                        {getLocalizedNote(item)}
                       </p>
                     </div>
                   </div>

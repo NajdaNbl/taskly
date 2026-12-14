@@ -1,6 +1,7 @@
 import iconTaskFlame from '../assets/icon-task-flame.svg';
 import iconTaskLeaf from '../assets/icon-task-leaf.svg';
 import iconTaskTarget from '../assets/icon-task-target.svg';
+import { useT } from '../i18n';
 
 const ACCENT_MAP = {
   orange: {
@@ -30,6 +31,7 @@ const ACCENT_MAP = {
 };
 
 export default function TaskCard({ task, onClick }) {
+  const { t } = useT();
   const theme = ACCENT_MAP[task.accent] || ACCENT_MAP.emerald;
   const clampedProgress = Math.max(0, Math.min(100, task.progress));
 
@@ -62,7 +64,7 @@ export default function TaskCard({ task, onClick }) {
           aria-valuenow={clampedProgress}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={`Progres ${task.title}`}
+          aria-label={t('common.progressAria', { title: task.title })}
         >
           <div
             className={`h-full rounded-full transition-all duration-300 ${theme.bar}`}

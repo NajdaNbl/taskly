@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import spinnerWebp from '../../assets/spinner.webp';
+import { useT } from '../../i18n';
 
 export default function LoadingScreen({ onComplete }) {
+  const { t } = useT();
   const [isFadingOut, setIsFadingOut] = useState(false);
 
   useEffect(() => {
@@ -27,18 +29,18 @@ export default function LoadingScreen({ onComplete }) {
     >
       <img
         src={spinnerWebp}
-        alt="Memuat"
+        alt={t('loading.alt')}
         className="animate-spinner mb-7 h-[112px] w-[112px] select-none"
       />
       <h1 className="font-jakarta text-[26px] font-bold leading-[1.28] tracking-[-0.02em] text-[#1d1c17]">
-        Data Pendaftaran
+        {t('loading.titleLine1')}
         <br />
-        Sedang Diverifikasi
+        {t('loading.titleLine2')}
       </h1>
       <p className="font-jakarta mt-3 text-[14px] font-normal leading-[1.5] text-[#45483e]">
-        Tim Taskly sedang memastikan
+        {t('loading.subtitleLine1')}
         <br />
-        semua data sudah sesuai.
+        {t('loading.subtitleLine2')}
       </p>
     </div>
   );

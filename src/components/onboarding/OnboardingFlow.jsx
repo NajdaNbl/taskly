@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import countrysideFullWebp from '../../assets/countryside-full.webp';
 import { useTasks } from '../../context/useTasks';
+import { useT } from '../../i18n';
 import {
   EASE_SMOOTH,
   FIGMA_EASE_OUT,
@@ -11,6 +12,7 @@ import {
 
 export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin }) {
   const { loginUser, registerUser } = useTasks();
+  const { t } = useT();
 
   const [cardLayoutTransition, setCardLayoutTransition] = useState(FIGMA_SPRING_SLOW_1250);
 
@@ -50,7 +52,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
 
   const handleForgotPassword = () => {
     setFormError('');
-    setInfoMessage('Fitur ini belum tersedia di versi offline');
+    setInfoMessage(t('onboarding.forgotPasswordOffline'));
   };
 
   const handleSubmit = (e) => {
@@ -60,13 +62,13 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
 
     const nextErrors = {};
     if (authTab === 'daftar' && !name.trim()) {
-      nextErrors.name = 'Nama lengkap wajib diisi';
+      nextErrors.name = t('onboarding.errors.nameRequired');
     }
     if (!identifier.trim()) {
-      nextErrors.identifier = 'Email atau nama pengguna wajib diisi';
+      nextErrors.identifier = t('onboarding.errors.identifierRequired');
     }
     if (!password) {
-      nextErrors.password = 'Kata sandi wajib diisi';
+      nextErrors.password = t('onboarding.errors.passwordRequired');
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -92,7 +94,11 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
       rememberMe,
     });
     if (!result.ok) {
-      setFormError(result.message);
+      if (result.code === 'WRONG_PASSWORD') {
+        setFormError(t('onboarding.errors.wrongPassword'));
+      } else {
+        setFormError(t('onboarding.errors.noAccount'));
+      }
     }
   };
 
@@ -163,7 +169,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
               </div>
 
               <h1 className="font-jakarta text-[42px] font-extrabold leading-none tracking-[-0.03em] text-white drop-shadow-[0_2px_10px_rgba(12,74,142,0.18)]">
-                Taskly
+                {t('common.appName')}
               </h1>
             </motion.div>
 
@@ -173,7 +179,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
               transition={{ duration: 0.5, delay: 0.3, ease: FIGMA_EASE_OUT }}
               className="font-jakarta mt-2.5 text-[14px] font-medium tracking-[0.01em] text-white/95"
             >
-              Plan. Organize. Get it Done.
+              {t('onboarding.tagline')}
             </motion.p>
           </motion.div>
         )}
@@ -206,12 +212,12 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                 >
                   <div className="flex flex-col gap-[10px]">
                     <h1 className="font-manrope text-[26px] font-extrabold leading-[31.2px] tracking-[-0.65px] text-[#0f172a]">
-                      Manajemen Tugas
+                      {t('onboarding.welcomeTitleLine1')}
                       <br />
-                      Cerdas
+                      {t('onboarding.welcomeTitleLine2')}
                     </h1>
                     <p className="font-manrope pr-2 text-[13.5px] font-normal leading-[21.94px] text-[#64748b]">
-                      Coba alat cerdas ini untuk mengelola tugas terpenting Kamu dengan lebih baik dan tenang.
+                      {t('onboarding.welcomeSubtitle')}
                     </p>
                   </div>
 
@@ -219,7 +225,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                   <div className="rounded-[16px] border border-[rgba(241,245,249,0.9)] bg-white p-[17px] shadow-[0px_20px_40px_-15px_rgba(0,0,0,0.04),0px_0px_1px_1px_rgba(0,0,0,0.02)]">
                     <div className="mb-3 flex items-center gap-[8px]">
                       <span className="font-jakarta text-[14px] font-bold leading-[21px] tracking-[-0.35px] text-[#121926]">
-                        Target Mingguan
+                        {t('onboarding.weeklyTarget')}
                       </span>
                       <span className="font-jakarta rounded-full border border-[rgba(15,169,104,0.2)] bg-[rgba(15,169,104,0.1)] px-[11px] py-[2px] text-[12px] font-extrabold leading-[18px] text-[#0fa968]">
                         78%
@@ -237,7 +243,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                       </div>
                       <div className="mt-1.5 flex items-center justify-between px-[2px]">
                         <span className="font-jakarta text-[11px] font-medium text-[#475569]">
-                          Progres Berjalan
+                          {t('onboarding.ongoingProgress')}
                         </span>
                         <span className="font-jakarta text-[13px] font-bold tracking-[-0.325px]">
                           <span className="text-[#0fa968]">18</span>
@@ -261,11 +267,11 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                             </svg>
                           </span>
                           <span className="font-jakarta text-[12px] font-medium text-[#121926] line-through">
-                            Kumpulkan Dataset
+                            {t('onboarding.sampleDoneTask')}
                           </span>
                         </div>
                         <span className="font-jakarta rounded-full bg-[rgba(15,169,104,0.1)] px-[8px] py-[2px] text-[10px] font-semibold text-[#0fa968]">
-                          Selesai
+                          {t('onboarding.sampleDoneBadge')}
                         </span>
                       </div>
 
@@ -275,11 +281,11 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                             <span className="h-[6px] w-[6px] rounded-full bg-[#0fa968]" />
                           </span>
                           <span className="font-jakarta text-[12px] font-medium text-[#121926]">
-                            Buat Fitur Login
+                            {t('onboarding.sampleProcessTask')}
                           </span>
                         </div>
                         <span className="font-jakarta rounded-full bg-[#fffbeb] px-[8px] py-[2px] text-[10px] font-semibold text-[#d97706]">
-                          Proses
+                          {t('onboarding.sampleProcessBadge')}
                         </span>
                       </div>
                     </div>
@@ -289,7 +295,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                     <button
                       type="button"
                       onClick={handleContinueFromWelcome}
-                      aria-label="Lanjut ke halaman masuk"
+                      aria-label={t('onboarding.continueToLoginAria')}
                       className="flex h-[44px] w-[96px] cursor-pointer items-center justify-center rounded-full bg-[#0fa968] text-white shadow-[0px_10px_24px_-4px_rgba(15,169,104,0.45)] transition-transform active:scale-95"
                     >
                       <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none">
@@ -318,10 +324,10 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                   {/* Greetings Header */}
                   <div className="mb-[18px] px-[2px]">
                     <h1 className="font-jakarta text-[24px] font-extrabold leading-[30px] tracking-[-0.6px] text-[#121926]">
-                      Selamat Datang
+                      {t('onboarding.loginGreeting')}
                     </h1>
                     <p className="font-jakarta mt-1 text-[13px] font-normal leading-[21.13px] text-[#94a3b8]">
-                      Kelola tugas dan jadwal kamu lebih tertata dan tenang bersama Taskly.
+                      {t('onboarding.loginSubtitle')}
                     </p>
                   </div>
 
@@ -341,7 +347,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                           className="absolute inset-0 -z-10 rounded-[12px] bg-white shadow-[0_1px_1px_rgba(0,0,0,0.05)]"
                         />
                       )}
-                      Masuk
+                      {t('onboarding.tabLogin')}
                     </button>
                     <button
                       type="button"
@@ -357,7 +363,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                           className="absolute inset-0 -z-10 rounded-[12px] bg-white shadow-[0_1px_1px_rgba(0,0,0,0.05)]"
                         />
                       )}
-                      Daftar
+                      {t('onboarding.tabRegister')}
                     </button>
                   </div>
 
@@ -386,7 +392,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                               htmlFor="auth-name"
                               className="font-jakarta pl-[2px] text-[12px] font-semibold leading-[18px] text-[#121926]"
                             >
-                              Nama Lengkap
+                              {t('onboarding.fullNameLabel')}
                             </label>
                             <div className="relative flex items-center">
                               <svg
@@ -411,7 +417,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                                   setName(e.target.value);
                                   if (errors.name) setErrors((prev) => ({ ...prev, name: '' }));
                                 }}
-                                placeholder="cth. Sarah Az-Zahra"
+                                placeholder={t('onboarding.fullNamePlaceholder')}
                                 className={`font-jakarta w-full rounded-[12px] border bg-[rgba(248,250,252,0.6)] py-[11px] pr-[16px] pl-[41px] text-[13px] text-[#121926] placeholder:text-[#94a3b8] focus:outline-none ${
                                   errors.name
                                     ? 'border-[#dc2626] focus:border-[#dc2626]'
@@ -434,7 +440,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                         htmlFor="auth-identifier"
                         className="font-jakarta pl-[2px] text-[12px] font-semibold leading-[18px] text-[#121926]"
                       >
-                        Email atau Nama Pengguna
+                        {t('onboarding.identifierLabel')}
                       </label>
                       <div className="relative flex items-center">
                         <svg
@@ -469,7 +475,11 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                             if (errors.identifier) setErrors((prev) => ({ ...prev, identifier: '' }));
                             if (formError) setFormError('');
                           }}
-                          placeholder={authTab === 'masuk' ? 'cth. Sarah Az-Zahra' : 'cth. sarah@taskly.id'}
+                          placeholder={
+                            authTab === 'masuk'
+                              ? t('onboarding.identifierLoginPlaceholder')
+                              : t('onboarding.identifierRegisterPlaceholder')
+                          }
                           className={`font-jakarta w-full rounded-[12px] border bg-[rgba(248,250,252,0.6)] py-[11px] pr-[16px] pl-[41px] text-[13px] text-[#121926] placeholder:text-[#94a3b8] focus:outline-none ${
                             errors.identifier
                               ? 'border-[#dc2626] focus:border-[#dc2626]'
@@ -489,7 +499,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                         htmlFor="auth-password"
                         className="font-jakarta pl-[2px] text-[12px] font-semibold leading-[18px] text-[#121926]"
                       >
-                        Kata Sandi
+                        {t('onboarding.passwordLabel')}
                       </label>
                       <div className="relative flex items-center">
                         <svg
@@ -523,7 +533,11 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                             if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
                             if (formError) setFormError('');
                           }}
-                          placeholder={authTab === 'masuk' ? 'Masukan kata sandi' : 'Buat kata sandi'}
+                          placeholder={
+                            authTab === 'masuk'
+                              ? t('onboarding.passwordLoginPlaceholder')
+                              : t('onboarding.passwordRegisterPlaceholder')
+                          }
                           className={`font-jakarta w-full rounded-[12px] border bg-[rgba(248,250,252,0.6)] py-[11px] pr-[42px] pl-[41px] text-[13px] text-[#121926] placeholder:text-[#94a3b8] focus:outline-none ${
                             errors.password
                               ? 'border-[#dc2626] focus:border-[#dc2626]'
@@ -533,7 +547,11 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                         <button
                           type="button"
                           onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                          aria-label={
+                            showPassword
+                              ? t('onboarding.hidePasswordAria')
+                              : t('onboarding.showPasswordAria')
+                          }
                           className="absolute right-[12px] flex h-7 w-7 cursor-pointer items-center justify-center text-[#94a3b8] hover:text-[#475569]"
                         >
                           {showPassword ? (
@@ -592,7 +610,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                           </svg>
                         </span>
                         <span className="font-jakarta text-[12px] font-medium text-[#475569]">
-                          Ingat Saya
+                          {t('onboarding.rememberMe')}
                         </span>
                       </label>
 
@@ -602,7 +620,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                           onClick={handleForgotPassword}
                           className="font-jakarta cursor-pointer text-[12px] font-semibold text-[#0fa968] hover:underline"
                         >
-                          Lupa Sandi?
+                          {t('onboarding.forgotPassword')}
                         </button>
                       )}
                     </div>
@@ -630,7 +648,11 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
                         type="submit"
                         className="font-jakarta flex w-full cursor-pointer items-center justify-center gap-[8px] rounded-[12px] bg-[#05a864] py-[13px] text-[14px] font-bold text-white shadow-[0px_10px_25px_-4px_rgba(5,168,100,0.45)] transition-transform active:scale-[0.98]"
                       >
-                        <span>{authTab === 'masuk' ? 'Masuk ke Taskly' : 'Daftar ke Taskly'}</span>
+                        <span>
+                          {authTab === 'masuk'
+                            ? t('onboarding.submitLogin')
+                            : t('onboarding.submitRegister')}
+                        </span>
                         <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none">
                           <path
                             d="M3 8H13M13 8L9 4M13 8L9 12"

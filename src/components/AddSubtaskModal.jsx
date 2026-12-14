@@ -1,32 +1,67 @@
-import { useState } from 'react';
+import { motion, useIsPresent, useReducedMotion } from 'framer-motion';
+import { useRef, useState } from 'react';
+import { useT } from '../i18n';
+import {
+  INSTANT_TRANSITION,
+  OVERLAY_TRANSITION,
+  POPUP_TRANSITION,
+} from '../utils/figmaMotion';
+import { useModalBackHandler } from '../utils/useModalBackHandler';
 
 export default function AddSubtaskModal({ nextIndex = 1, onClose, onSave }) {
+  const { t } = useT();
+  const isPresent = useIsPresent();
+  const shouldReduceMotion = useReducedMotion();
+  const isClosingRef = useRef(false);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
 
+  const handleRequestClose = () => {
+    if (!isPresent || isClosingRef.current) return;
+    isClosingRef.current = true;
+    onClose?.();
+  };
+
+  useModalBackHandler(isPresent, handleRequestClose);
+
   const handleSave = (e) => {
     e.preventDefault();
+    if (!isPresent || isClosingRef.current) return;
     if (!name.trim()) {
-      setError('Nama subtugas wajib diisi.');
+      setError(t('addSubtask.nameRequired'));
       return;
     }
+    isClosingRef.current = true;
     onSave(name.trim());
   };
 
+  const overlayTransition = shouldReduceMotion ? INSTANT_TRANSITION : OVERLAY_TRANSITION;
+  const popupTransition = shouldReduceMotion ? INSTANT_TRANSITION : POPUP_TRANSITION;
+
   return (
     <div
-      className="absolute inset-0 z-50 flex items-center justify-center px-[24px]"
+      className={`absolute inset-0 z-50 flex items-center justify-center px-[24px] ${
+        !isPresent ? 'pointer-events-none' : ''
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="subtask-modal-title"
     >
-      <div
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={overlayTransition}
         className="absolute inset-0 bg-[rgba(15,23,42,0.45)]"
-        onClick={onClose}
+        onClick={handleRequestClose}
         aria-hidden="true"
       />
 
-      <form
+      <motion.form
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+        transition={popupTransition}
         onSubmit={handleSave}
         onClick={(e) => e.stopPropagation()}
         className="relative z-10 w-full max-w-[345px] overflow-hidden rounded-[28px] bg-white shadow-[0px_-10px_40px_-10px_rgba(15,23,42,0.18)]"
@@ -36,18 +71,17 @@ export default function AddSubtaskModal({ nextIndex = 1, onClose, onSave }) {
             <div className="inline-flex items-center rounded-full bg-[#ecfdf5] px-[10px] py-[2px]">
               <span className="size-[6px] rounded-full bg-[#0fa968]" />
               <span className="pl-[6px] font-manrope text-[11px] font-semibold leading-[16.5px] tracking-[0.275px] text-[#0b8752]">
-                Subtugas Baru
+                {t('addSubtask.badge')}
               </span>
             </div>
             <h2
               id="subtask-modal-title"
               className="font-manrope text-[22px] font-extrabold leading-[30.25px] tracking-[-0.55px] text-[#0f172a]"
             >
-              Tambah Subtugas
+              {t('addSubtask.title')}
             </h2>
             <p className="font-manrope text-[12px] font-normal leading-[19.5px] text-[#64748b]">
-              Pecah tugas besar menjadi langkah kecil yang lebih terstruktur dan
-              mudah diselesaikan.
+              {t('addSubtask.subtitle')}
             </p>
           </div>
 
@@ -56,7 +90,7 @@ export default function AddSubtaskModal({ nextIndex = 1, onClose, onSave }) {
               htmlFor="subtask-name-input"
               className="font-manrope text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#64748b]"
             >
-              NAMA SUBTUGAS <span className="text-[#059669]">*</span>
+              {t('addSubtask.nameLabel')} <span className="text-[#059669]">*</span>
             </label>
             <div className="flex w-full items-center rounded-[16px] border border-[#e2e8f0] bg-[#f8fafc] p-px">
               <div className="pr-[4px] pl-[14px]">
@@ -68,12 +102,13 @@ export default function AddSubtaskModal({ nextIndex = 1, onClose, onSave }) {
                 id="subtask-name-input"
                 type="text"
                 autoFocus
+                disabled={!isPresent}
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
                   if (error) setError('');
                 }}
-                placeholder="Buat struktur database & tabel relasi"
+                placeholder={t('addSubtask.placeholder')}
                 className="w-full bg-transparent py-[14px] pr-[16px] pl-[12px] font-manrope text-[12px] font-semibold leading-[18px] text-[#1e293b] outline-none placeholder:font-normal placeholder:text-[#94a3b8]"
               />
             </div>
@@ -86,19 +121,21 @@ export default function AddSubtaskModal({ nextIndex = 1, onClose, onSave }) {
         <div className="grid h-[55px] w-full grid-cols-2 border-t border-[rgba(226,232,240,0.8)] bg-[rgba(248,250,252,0.5)]">
           <button
             type="button"
-            onClick={onClose}
+            disabled={!isPresent}
+            onClick={handleRequestClose}
             className="flex h-full cursor-pointer items-center justify-center font-jakarta text-[12px] font-semibold leading-[16px] text-[#64748b] transition-colors hover:bg-[#f1f5f9]/60"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
+            disabled={!isPresent}
             className="flex h-full cursor-pointer items-center justify-center border-l border-[rgba(226,232,240,0.8)] font-jakarta text-[12px] font-bold leading-[16px] text-[#059669] transition-colors hover:bg-[#ecfdf5]/60"
           >
-            Simpan Subtugas
+            {t('addSubtask.save')}
           </button>
         </div>
-      </form>
+      </motion.form>
     </div>
   );
 }

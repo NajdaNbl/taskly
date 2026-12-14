@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import iconChevronRightMuted from '../assets/icon-chevron-right-muted.svg';
+import ConfirmLogoutModal from '../components/ConfirmLogoutModal';
 import ProfileAvatar from '../components/ProfileAvatar';
 import iconLogout from '../assets/icon-logout.svg';
 import iconMenuHelp from '../assets/icon-menu-help.svg';
@@ -14,6 +16,14 @@ import iconSettingGlobe from '../assets/icon-setting-globe.svg';
 import iconStatBriefcase from '../assets/icon-stat-briefcase.svg';
 import iconStatCube from '../assets/icon-stat-cube.svg';
 import { useTasks } from '../context/useTasks';
+import { translate, useT } from '../i18n';
+import { AVATAR_STYLE_ATTRIBUTIONS } from '../utils/avatar';
+import {
+  INSTANT_TRANSITION,
+  OVERLAY_TRANSITION,
+  POPUP_TRANSITION,
+} from '../utils/figmaMotion';
+import { useModalBackHandler } from '../utils/useModalBackHandler';
 
 function ToggleSwitch({ checked, onChange, label }) {
   return (
@@ -36,6 +46,83 @@ function ToggleSwitch({ checked, onChange, label }) {
   );
 }
 
+function AboutAppModal({ onClose, t }) {
+  const isPresent = useIsPresent();
+  const shouldReduceMotion = useReducedMotion();
+  const isClosingRef = useRef(false);
+
+  const handleRequestClose = () => {
+    if (!isPresent || isClosingRef.current) return;
+    isClosingRef.current = true;
+    onClose?.();
+  };
+
+  useModalBackHandler(isPresent, handleRequestClose);
+
+  const overlayTransition = shouldReduceMotion ? INSTANT_TRANSITION : OVERLAY_TRANSITION;
+  const popupTransition = shouldReduceMotion ? INSTANT_TRANSITION : POPUP_TRANSITION;
+
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center px-5 ${
+        !isPresent ? 'pointer-events-none' : ''
+      }`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('profile.aboutApp')}
+    >
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={overlayTransition}
+        className="absolute inset-0 bg-black/40"
+        onClick={handleRequestClose}
+        aria-hidden="true"
+      />
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+        transition={popupTransition}
+        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 max-h-[80dvh] w-full max-w-[340px] overflow-y-auto rounded-[24px] bg-white p-[22px] shadow-[0_20px_50px_rgba(15,23,42,0.25)] no-scrollbar"
+      >
+        <h2 className="font-jakarta text-[17px] font-bold text-[#0f172a]">
+          {t('profile.aboutApp')}
+        </h2>
+        <p className="font-jakarta mt-2 text-[13px] font-medium text-[#475569]">
+          {t('profile.aboutVersion')}
+        </p>
+        <div className="font-jakarta mt-3 rounded-[12px] bg-[#f8fafc] p-3 text-[11.5px] leading-[17.5px] text-[#64748b]">
+          <p className="font-semibold text-[#334155]">
+            {t('profile.aboutAttributionTitle')}
+          </p>
+          <ul className="mt-1.5 flex flex-col gap-1.5">
+            {AVATAR_STYLE_ATTRIBUTIONS.map((item) => (
+              <li key={item.id}>
+                {t('profile.aboutAttributionLine', {
+                  title: item.title,
+                  creator: item.creator,
+                  license: item.license,
+                })}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <button
+          type="button"
+          disabled={!isPresent}
+          onClick={handleRequestClose}
+          className="mt-4 w-full cursor-pointer rounded-[12px] bg-[#0fa968] py-2.5 font-jakarta text-[13px] font-bold text-white transition-transform active:scale-98"
+        >
+          {t('common.close')}
+        </button>
+      </motion.div>
+    </div>
+  );
+}
+
 export default function ProfilPage() {
   const {
     tasks,
@@ -45,21 +132,28 @@ export default function ProfilPage() {
     logoutUser,
     showToast,
   } = useTasks();
+  const { t } = useT();
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const pendingLogoutRef = useRef(false);
 
-  const completedCount = tasks.filter((t) => t.status === 'completed').length;
+  const completedCount = tasks.filter((tItem) => tItem.status === 'completed').length;
 
   const handleLanguageToggle = () => {
     const nextLang = profile.language === 'Indonesia' ? 'English' : 'Indonesia';
     updateProfile({ language: nextLang });
-    showToast(`Bahasa diubah ke ${nextLang}`);
+    const displayLang =
+      nextLang === 'English'
+        ? translate(nextLang, 'profile.languageEnglish')
+        : translate(nextLang, 'profile.languageIndonesian');
+    showToast(translate(nextLang, 'profile.languageToast', { language: displayLang }));
   };
 
-  const handleLogout = () => {
-    logoutUser();
-    navigate('/', { replace: true });
+  const handleConfirmLogout = () => {
+    pendingLogoutRef.current = true;
+    setIsLogoutConfirmOpen(false);
   };
 
   return (
@@ -69,12 +163,12 @@ export default function ProfilPage() {
         <div className="relative flex w-full items-center justify-between">
           <div className="size-[40px] shrink-0" aria-hidden="true" />
           <h1 className="font-jakarta text-[20px] font-bold leading-[24px] tracking-[0.4px] text-white">
-            Profil
+            {t('profile.title')}
           </h1>
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}
-            aria-label="Menu opsi profil"
+            aria-label={t('profile.optionsAria')}
             aria-expanded={isMenuOpen}
             className="flex size-[40px] shrink-0 cursor-pointer items-center justify-center rounded-[16px] bg-white drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] transition-transform active:scale-95"
           >
@@ -103,13 +197,13 @@ export default function ProfilPage() {
                     role="menuitem"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      showToast('Privasi & Keamanan aktif');
+                      showToast(t('profile.privacyToast'));
                     }}
                     className="flex w-full cursor-pointer items-center gap-[12px] rounded-[12px] px-[14px] py-[10px] text-left transition-colors hover:bg-[#f8fafc]"
                   >
                     <img src={iconMenuLock} alt="" className="block size-[20px] shrink-0" />
                     <span className="font-jakarta text-[14px] font-medium leading-[21px] tracking-[-0.35px] text-[#1e293b]">
-                      Privasi &amp; Keamanan
+                      {t('profile.privacySecurity')}
                     </span>
                   </button>
                   <button
@@ -117,13 +211,13 @@ export default function ProfilPage() {
                     role="menuitem"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      showToast('Pusat Bantuan Taskly');
+                      showToast(t('profile.helpToast'));
                     }}
                     className="flex w-full cursor-pointer items-center gap-[12px] rounded-[12px] px-[14px] py-[10px] text-left transition-colors hover:bg-[#f8fafc]"
                   >
                     <img src={iconMenuHelp} alt="" className="block size-[20px] shrink-0" />
                     <span className="font-jakarta text-[14px] font-medium leading-[21px] tracking-[-0.35px] text-[#1e293b]">
-                      Pusat Bantuan
+                      {t('profile.helpCenter')}
                     </span>
                   </button>
                   <button
@@ -137,7 +231,7 @@ export default function ProfilPage() {
                   >
                     <img src={iconMenuInfo} alt="" className="block size-[20px] shrink-0" />
                     <span className="font-jakarta text-[14px] font-medium leading-[21px] tracking-[-0.35px] text-[#1e293b]">
-                      Tentang Aplikasi
+                      {t('profile.aboutApp')}
                     </span>
                   </button>
                 </div>
@@ -155,12 +249,13 @@ export default function ProfilPage() {
               src={profile.avatar}
               avatarSeed={profile.avatarSeed}
               avatarStyle={profile.avatarStyle}
+              avatarBg={profile.avatarBg}
               name={profile.name}
             />
           </div>
         </div>
         <h2 className="pt-[12px] text-center font-jakarta text-[20px] font-bold leading-[30px] tracking-[-0.5px] text-[#1a1a1a]">
-          {profile.name || 'Pengguna Taskly'}
+          {profile.name || t('profile.defaultUser')}
         </h2>
         {profile.role ? (
           <p className="pt-[2px] text-center font-jakarta text-[13px] font-medium leading-[19.5px] text-[#6b7280]">
@@ -172,7 +267,7 @@ export default function ProfilPage() {
             onClick={() => navigate('/profil/edit')}
             className="cursor-pointer pt-[2px] text-center font-jakarta text-[13px] font-medium leading-[19.5px] text-[#94a3b8] transition-colors hover:text-[#0fa968]"
           >
-            Tambahkan peran
+            {t('profile.addRole')}
           </button>
         )}
       </div>
@@ -187,7 +282,7 @@ export default function ProfilPage() {
             </div>
             <div className="min-w-0 pl-[12px]">
               <p className="font-jakarta text-[11px] font-medium leading-[13.75px] text-[#6b7280]">
-                Tugas selesai
+                {t('profile.tasksCompleted')}
               </p>
               <p className="mt-[2px] font-jakarta text-[16px] font-bold leading-[24px] text-[#1a1a1a]">
                 {completedCount}
@@ -201,7 +296,7 @@ export default function ProfilPage() {
             </div>
             <div className="min-w-0 pl-[12px]">
               <p className="font-jakarta text-[11px] font-medium leading-[13.75px] text-[#6b7280]">
-                Tugas berjalan
+                {t('profile.tasksActive')}
               </p>
               <p className="mt-[2px] font-jakarta text-[16px] font-bold leading-[24px] text-[#1a1a1a]">
                 {activeTaskCount}
@@ -212,7 +307,7 @@ export default function ProfilPage() {
 
         {/* Pengaturan Heading */}
         <h3 className="pt-[2px] font-jakarta text-[16px] font-bold leading-[24px] text-[#1a1a1a]">
-          Pengaturan
+          {t('profile.settingsTitle')}
         </h3>
 
         {/* Settings Card */}
@@ -227,7 +322,7 @@ export default function ProfilPage() {
                 <img src={iconSettingEdit} alt="" className="block size-[20px]" />
               </span>
               <span className="pl-[14px] font-jakarta text-[14px] font-semibold leading-[20px] text-[#1a1a1a]">
-                Edit Profil
+                {t('profile.editProfile')}
               </span>
             </div>
             <img src={iconChevronRightMuted} alt="" className="block size-[16px]" />
@@ -243,12 +338,14 @@ export default function ProfilPage() {
                 <img src={iconSettingGlobe} alt="" className="block size-[20px]" />
               </span>
               <span className="pl-[14px] font-jakarta text-[14px] font-semibold leading-[20px] text-[#1a1a1a]">
-                Bahasa
+                {t('profile.language')}
               </span>
             </div>
             <div className="flex items-center">
               <span className="font-jakarta text-[12px] font-medium leading-[16px] text-[#6b7280]">
-                {profile.language}
+                {profile.language === 'English'
+                  ? t('profile.languageEnglish')
+                  : t('profile.languageIndonesian')}
               </span>
               <img
                 src={iconChevronRightMuted}
@@ -264,7 +361,7 @@ export default function ProfilPage() {
                 <img src={iconSettingAlarm} alt="" className="block size-[20px]" />
               </span>
               <span className="pl-[14px] font-jakarta text-[14px] font-semibold leading-[20px] text-[#1a1a1a]">
-                Pengingat
+                {t('profile.reminder')}
               </span>
             </div>
             <ToggleSwitch
@@ -272,7 +369,7 @@ export default function ProfilPage() {
               onChange={() =>
                 updateProfile({ reminderEnabled: !profile.reminderEnabled })
               }
-              label="Aktifkan pengingat"
+              label={t('profile.reminderAria')}
             />
           </div>
 
@@ -282,7 +379,7 @@ export default function ProfilPage() {
                 <img src={iconSettingBell} alt="" className="block size-[20px]" />
               </span>
               <span className="pl-[14px] font-jakarta text-[14px] font-semibold leading-[20px] text-[#1a1a1a]">
-                Notifikasi
+                {t('profile.notifications')}
               </span>
             </div>
             <ToggleSwitch
@@ -292,7 +389,7 @@ export default function ProfilPage() {
                   notificationsEnabled: !profile.notificationsEnabled,
                 })
               }
-              label="Aktifkan notifikasi"
+              label={t('profile.notificationsAria')}
             />
           </div>
         </div>
@@ -300,44 +397,45 @@ export default function ProfilPage() {
         {/* Keluar Button */}
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => setIsLogoutConfirmOpen(true)}
           className="flex w-full cursor-pointer items-center justify-center gap-[8px] rounded-[16px] border border-[#cc000b] bg-white px-[17px] py-[13px] transition-colors hover:bg-[#fef2f2]"
         >
           <img src={iconLogout} alt="" className="block size-[20px]" />
           <span className="font-jakarta text-[14px] font-bold leading-[20px] text-[#1a1d1f]">
-            Keluar
+            {t('profile.logout')}
           </span>
         </button>
       </div>
 
       {/* Tentang Aplikasi Modal */}
-      {isAboutOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Tentang Aplikasi"
-        >
-          <div className="w-full max-w-[340px] rounded-[24px] bg-white p-[22px] shadow-[0_20px_50px_rgba(15,23,42,0.25)]">
-            <h2 className="font-jakarta text-[17px] font-bold text-[#0f172a]">
-              Tentang Aplikasi
-            </h2>
-            <p className="font-jakarta mt-2 text-[13px] font-medium text-[#475569]">
-              Taskly v1.0 — Manajemen Tugas Cerdas
-            </p>
-            <p className="font-jakarta mt-3 rounded-[12px] bg-[#f8fafc] p-3 text-[11.5px] leading-[18px] text-[#64748b]">
-              Avatar karakter menggunakan gaya Fun Emoji Set oleh Davis Uche (via DiceBear), berlisensi CC BY 4.0.
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsAboutOpen(false)}
-              className="mt-4 w-full cursor-pointer rounded-[12px] bg-[#0fa968] py-2.5 font-jakarta text-[13px] font-bold text-white transition-transform active:scale-98"
-            >
-              Tutup
-            </button>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {isAboutOpen && (
+          <AboutAppModal
+            key="about-app-modal"
+            t={t}
+            onClose={() => setIsAboutOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Keluar dari Akun? Modal */}
+      <AnimatePresence
+        onExitComplete={() => {
+          if (pendingLogoutRef.current) {
+            pendingLogoutRef.current = false;
+            logoutUser();
+            navigate('/', { replace: true });
+          }
+        }}
+      >
+        {isLogoutConfirmOpen && (
+          <ConfirmLogoutModal
+            key="confirm-logout-modal"
+            onCancel={() => setIsLogoutConfirmOpen(false)}
+            onConfirm={handleConfirmLogout}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

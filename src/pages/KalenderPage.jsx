@@ -5,15 +5,16 @@ import iconChevronRight from '../assets/icon-chevron-right.svg';
 import iconClockAmber from '../assets/icon-clock-amber.svg';
 import TaskPriorityDots from '../components/TaskPriorityDots';
 import { useTasks } from '../context/useTasks';
+import { useT } from '../i18n';
 import {
   doesTaskMatchDate,
+  getMondayFirstIndex,
+  getMonthName,
   getTodayParts,
+  getWeekdayNarrowMondayFirst,
+  getWeekdayShort,
   isPastCalendarDate,
-  MONTH_NAMES_ID,
-  WEEKDAY_SHORT_ID,
 } from '../utils/calendarDates';
-
-const WEEKDAY_INITIALS = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
 
 const ACCENT_BAR_COLOR = {
   orange: 'bg-[#f97316]',
@@ -28,7 +29,7 @@ function getStartTime(timeLabel = '') {
 }
 
 function buildMonthGrid(year, monthIndex) {
-  const firstDayOfWeek = new Date(year, monthIndex, 1).getDay();
+  const firstDayOfWeek = getMondayFirstIndex(new Date(year, monthIndex, 1).getDay());
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
   const cells = [];
 
@@ -41,30 +42,32 @@ function buildMonthGrid(year, monthIndex) {
   return cells;
 }
 
-function getWeekDates(year, monthIndex, anchorDay) {
+function getWeekDates(year, monthIndex, anchorDay, locale) {
   const anchorDate = new Date(year, monthIndex, anchorDay);
-  const sundayOffset = anchorDate.getDay();
-  const sunday = new Date(anchorDate);
-  sunday.setDate(anchorDate.getDate() - sundayOffset);
+  const mondayOffset = getMondayFirstIndex(anchorDate.getDay());
+  const monday = new Date(anchorDate);
+  monday.setDate(anchorDate.getDate() - mondayOffset);
 
   const days = [];
   for (let i = 0; i < 7; i += 1) {
-    const dt = new Date(sunday);
-    dt.setDate(sunday.getDate() + i);
+    const dt = new Date(monday);
+    dt.setDate(monday.getDate() + i);
     days.push({
       dayNumber: dt.getDate(),
       monthIndex: dt.getMonth(),
       year: dt.getFullYear(),
-      label: WEEKDAY_SHORT_ID[i],
+      label: getWeekdayShort(dt.getDay(), locale),
     });
   }
 
-  const weekNumber = Math.ceil((anchorDay + new Date(year, monthIndex, 1).getDay()) / 7);
+  const firstOffset = getMondayFirstIndex(new Date(year, monthIndex, 1).getDay());
+  const weekNumber = Math.ceil((anchorDay + firstOffset) / 7);
   return { days, weekNumber };
 }
 
 export default function KalenderPage() {
   const { tasks, selectedDay, setSelectedDay, openAddTask } = useTasks();
+  const { t, locale } = useT();
   const navigate = useNavigate();
 
   const today = useMemo(() => getTodayParts(), []);
@@ -84,10 +87,11 @@ export default function KalenderPage() {
     return tasks.find((t) => t.status !== 'completed') || null;
   }, [tasks]);
 
+  const weekdayInitials = useMemo(() => getWeekdayNarrowMondayFirst(locale), [locale]);
   const monthCells = useMemo(() => buildMonthGrid(year, monthIndex), [year, monthIndex]);
   const weekInfo = useMemo(
-    () => getWeekDates(year, monthIndex, weekAnchorDay),
-    [year, monthIndex, weekAnchorDay],
+    () => getWeekDates(year, monthIndex, weekAnchorDay, locale),
+    [year, monthIndex, weekAnchorDay, locale],
   );
 
   const handleSelectDay = (dayNum, cellMonth = monthIndex, cellYear = year) => {
@@ -143,14 +147,15 @@ export default function KalenderPage() {
 
   const firstWeekDay = weekInfo.days[0];
   const lastWeekDay = weekInfo.days[6];
-  const weekRangeTitle = `${firstWeekDay.dayNumber} - ${lastWeekDay.dayNumber} ${MONTH_NAMES_ID[lastWeekDay.monthIndex]} ${lastWeekDay.year}`;
+  const activeMonthName = getMonthName(monthIndex, locale);
+  const weekRangeTitle = `${firstWeekDay.dayNumber} - ${lastWeekDay.dayNumber} ${getMonthName(lastWeekDay.monthIndex, locale)} ${lastWeekDay.year}`;
 
   const nearestBadgeText = nearestTask
     ? Number(nearestTask.dayDate) === today.day
-      ? 'Hari ini'
+      ? t('common.today')
       : Number(nearestTask.dayDate) === today.day + 1
-        ? 'Besok'
-        : `Tgl ${nearestTask.dayDate}`
+        ? t('common.tomorrow')
+        : t('common.datePrefix', { day: nearestTask.dayDate })
     : '';
 
   return (
@@ -158,7 +163,7 @@ export default function KalenderPage() {
       {/* Header Bar */}
       <div className="flex w-full items-center justify-center bg-white px-[24px] py-[10px]">
         <h1 className="font-montserrat text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#0f172a]">
-          Kalender
+          {t('calendar.title')}
         </h1>
       </div>
 
@@ -167,7 +172,7 @@ export default function KalenderPage() {
         <div className="flex w-full items-center justify-between px-[4px] pb-[14px]">
           <div
             role="tablist"
-            aria-label="Mode tampilan kalender"
+            aria-label={t('calendar.viewModeAria')}
             className="flex items-center rounded-full bg-[rgba(226,232,240,0.6)] p-[2px]"
           >
             <button
@@ -181,7 +186,7 @@ export default function KalenderPage() {
                   : 'text-[#64748b] hover:text-[#1a1a1a]'
               }`}
             >
-              Bulan
+              {t('calendar.month')}
             </button>
             <button
               type="button"
@@ -194,7 +199,7 @@ export default function KalenderPage() {
                   : 'text-[#64748b] hover:text-[#0f172a]'
               }`}
             >
-              Minggu
+              {t('calendar.week')}
             </button>
           </div>
 
@@ -203,14 +208,14 @@ export default function KalenderPage() {
             onClick={handleGoToday}
             className="cursor-pointer rounded-full bg-[rgba(15,169,104,0.1)] px-[12px] py-[4px] font-manrope text-[12px] font-bold leading-[18px] text-[#0fa968] transition-colors hover:bg-[rgba(15,169,104,0.18)]"
           >
-            Hari ini
+            {t('common.today')}
           </button>
         </div>
 
         {/* Calendar Card */}
         <div className="pb-[20px]">
           <section
-            aria-label={viewMode === 'month' ? 'Kalender Bulanan' : 'Kalender Mingguan'}
+            aria-label={viewMode === 'month' ? t('calendar.monthlyAria') : t('calendar.weeklyAria')}
             className="flex w-full flex-col gap-[12px] rounded-[24px] bg-white p-[20px] shadow-[0px_4px_20px_-2px_rgba(0,0,0,0.04),0px_2px_6px_-1px_rgba(0,0,0,0.02)]"
           >
             {/* Navigation Header */}
@@ -218,7 +223,11 @@ export default function KalenderPage() {
               <button
                 type="button"
                 onClick={handlePrev}
-                aria-label={viewMode === 'month' ? 'Bulan sebelumnya' : 'Minggu sebelumnya'}
+                aria-label={
+                  viewMode === 'month'
+                    ? t('calendar.prevMonthAria')
+                    : t('calendar.prevWeekAria')
+                }
                 className="flex size-[32px] cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[#f8fafc]"
               >
                 <img src={iconChevronLeft} alt="" className="block size-[16px]" />
@@ -226,7 +235,7 @@ export default function KalenderPage() {
 
               {viewMode === 'month' ? (
                 <span className="font-manrope text-[15px] font-bold leading-[22.5px] tracking-[-0.375px] text-[#1a1a1a]">
-                  {MONTH_NAMES_ID[monthIndex]} {year}
+                  {activeMonthName} {year}
                 </span>
               ) : (
                 <div className="flex flex-col items-center">
@@ -234,7 +243,7 @@ export default function KalenderPage() {
                     {weekRangeTitle}
                   </span>
                   <span className="font-manrope text-[11px] font-medium leading-[16.5px] text-[#94a3b8]">
-                    Minggu ke-{weekInfo.weekNumber}
+                    {t('calendar.weekNumber', { week: weekInfo.weekNumber })}
                   </span>
                 </div>
               )}
@@ -242,7 +251,11 @@ export default function KalenderPage() {
               <button
                 type="button"
                 onClick={handleNext}
-                aria-label={viewMode === 'month' ? 'Bulan berikutnya' : 'Minggu berikutnya'}
+                aria-label={
+                  viewMode === 'month'
+                    ? t('calendar.nextMonthAria')
+                    : t('calendar.nextWeekAria')
+                }
                 className="flex size-[32px] cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[#f8fafc]"
               >
                 <img src={iconChevronRight} alt="" className="block size-[16px]" />
@@ -252,7 +265,7 @@ export default function KalenderPage() {
             {viewMode === 'month' ? (
               <>
                 <div className="grid w-full grid-cols-7 pt-[4px]">
-                  {WEEKDAY_INITIALS.map((label, idx) => (
+                  {weekdayInitials.map((label, idx) => (
                     <span
                       key={idx}
                       className="text-center font-manrope text-[12px] font-semibold leading-[18px] text-[#94a3b8]"
@@ -390,7 +403,7 @@ export default function KalenderPage() {
         {/* Agenda Header */}
         <div className="px-[4px] pb-[12px]">
           <h2 className="font-manrope text-[17px] font-bold leading-[25.5px] tracking-[-0.425px] text-[#1a1a1a]">
-            Agenda {selectedDayNum} {MONTH_NAMES_ID[monthIndex]}
+            {t('calendar.agendaTitle', { day: selectedDayNum, month: activeMonthName })}
           </h2>
         </div>
 
@@ -398,17 +411,17 @@ export default function KalenderPage() {
         {agendaTasks.length === 0 ? (
           <div className="flex flex-col items-center gap-[10px] rounded-[24px] border border-[#d1fae5] bg-[#ecfdf5]/60 p-[20px] text-center">
             <p className="font-manrope text-[14px] font-bold text-[#1a1a1a]">
-              Belum ada agenda pada {selectedDayNum} {MONTH_NAMES_ID[monthIndex]}
+              {t('calendar.emptyAgendaTitle', { day: selectedDayNum, month: activeMonthName })}
             </p>
             <p className="font-jakarta text-[12px] text-[#64748b]">
-              Tambahkan tugas untuk mulai mengisi jadwal di tanggal ini.
+              {t('calendar.emptyAgendaSubtitle')}
             </p>
             <button
               type="button"
               onClick={openAddTask}
               className="mt-[2px] cursor-pointer rounded-full bg-[#0fa968] px-[18px] py-[8px] font-manrope text-[12px] font-semibold text-white shadow-[0px_4px_12px_rgba(15,169,104,0.3)] transition-transform active:scale-95"
             >
-              Tambah tugas
+              {t('calendar.addTask')}
             </button>
           </div>
         ) : (
@@ -439,7 +452,7 @@ export default function KalenderPage() {
                     </div>
 
                     <span className="shrink-0 rounded-full bg-[#f1f5f9] px-[8px] py-[2px] font-manrope text-[12px] font-medium leading-[18px] text-[#94a3b8]">
-                      {subtaskCount} subtugas
+                      {t('common.subtasksCountLower', { count: subtaskCount })}
                     </span>
                   </button>
 
@@ -468,7 +481,7 @@ export default function KalenderPage() {
                 </span>
                 <div className="min-w-0 pl-[10px]">
                   <p className="font-manrope text-[11px] font-medium leading-[13.75px] text-[#94a3b8]">
-                    Deadline Terdekat
+                    {t('calendar.nearestDeadline')}
                   </p>
                   <p className="truncate font-manrope text-[13px] font-bold leading-[19.5px] text-[#1a1a1a]">
                     {nearestTask.title}

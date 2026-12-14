@@ -1,3 +1,4 @@
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import iconArrowLeft from '../assets/icon-arrow-left.svg';
@@ -9,6 +10,7 @@ import iconClockSlate from '../assets/icon-clock-slate.svg';
 import ConfirmCompleteModal from '../components/ConfirmCompleteModal';
 import SchedulePickerModal from '../components/SchedulePickerModal';
 import { useTasks } from '../context/useTasks';
+import { useT } from '../i18n';
 import { getAttachmentBlob, saveAttachmentBlob } from '../lib/storage';
 import {
   ATTACHMENT_ACCEPT,
@@ -22,6 +24,12 @@ import {
   getDefaultSchedule,
   isPastCalendarDate,
 } from '../utils/calendarDates';
+import {
+  INSTANT_TRANSITION,
+  OVERLAY_TRANSITION,
+  POPUP_TRANSITION,
+} from '../utils/figmaMotion';
+import { useModalBackHandler } from '../utils/useModalBackHandler';
 
 function getEffectiveStatus(task) {
   if (!task) return 'in_progress';
@@ -64,7 +72,7 @@ function parseTaskSchedule(task) {
   };
 }
 
-function TaskAttachmentCard({ attachment, previewUrl, onOpen, onDelete }) {
+function TaskAttachmentCard({ attachment, previewUrl, onOpen, onDelete, t }) {
   const badge = getDocumentBadge(attachment.name, attachment.type);
 
   return (
@@ -75,7 +83,7 @@ function TaskAttachmentCard({ attachment, previewUrl, onOpen, onDelete }) {
           e.stopPropagation();
           onDelete(attachment.id);
         }}
-        aria-label={`Hapus lampiran ${attachment.name}`}
+        aria-label={t('taskDetail.removeAttachmentAria', { name: attachment.name })}
         className="absolute top-[6px] right-[6px] z-10 flex size-[22px] cursor-pointer items-center justify-center rounded-full bg-white/95 font-jakarta text-[12px] font-bold text-[#64748b] shadow-sm hover:text-[#dc2626]"
       >
         ×
@@ -116,6 +124,71 @@ function TaskAttachmentCard({ attachment, previewUrl, onOpen, onDelete }) {
   );
 }
 
+function AttachmentPreviewModal({ modal, onClose, t }) {
+  const isPresent = useIsPresent();
+  const shouldReduceMotion = useReducedMotion();
+  const isClosingRef = useRef(false);
+
+  const handleRequestClose = () => {
+    if (!isPresent || isClosingRef.current) return;
+    isClosingRef.current = true;
+    onClose?.();
+  };
+
+  useModalBackHandler(isPresent, handleRequestClose);
+
+  const overlayTransition = shouldReduceMotion ? INSTANT_TRANSITION : OVERLAY_TRANSITION;
+  const popupTransition = shouldReduceMotion ? INSTANT_TRANSITION : POPUP_TRANSITION;
+
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center px-4 ${
+        !isPresent ? 'pointer-events-none' : ''
+      }`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('taskDetail.previewAria', { name: modal.name })}
+    >
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={overlayTransition}
+        className="absolute inset-0 bg-black/75"
+        onClick={handleRequestClose}
+        aria-hidden="true"
+      />
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+        transition={popupTransition}
+        className="relative z-10 flex max-h-[85dvh] w-full max-w-[360px] flex-col overflow-hidden rounded-[20px] bg-white p-3 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-2 flex items-center justify-between gap-2 px-1">
+          <p className="truncate font-jakarta text-[13px] font-bold text-[#0f172a]">
+            {modal.name}
+          </p>
+          <button
+            type="button"
+            disabled={!isPresent}
+            onClick={handleRequestClose}
+            className="cursor-pointer rounded-full bg-[#f1f5f9] px-2.5 py-1 font-jakarta text-[12px] font-bold text-[#475569]"
+          >
+            {t('common.close')}
+          </button>
+        </div>
+        <img
+          src={modal.url}
+          alt={modal.name}
+          className="max-h-[70dvh] w-full rounded-[12px] bg-[#f8fafc] object-contain"
+        />
+      </motion.div>
+    </div>
+  );
+}
+
 export default function DetailTugasPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -128,6 +201,7 @@ export default function DetailTugasPage() {
     removeTaskAttachment,
     showToast,
   } = useTasks();
+  const { t, locale } = useT();
 
   const task = tasks.find((t) => t.id === id);
 
@@ -137,6 +211,9 @@ export default function DetailTugasPage() {
   const [previewModal, setPreviewModal] = useState(null);
   const [attachmentError, setAttachmentError] = useState('');
   const attachmentInputRef = useRef(null);
+  const pendingCompleteRef = useRef(false);
+  const pendingRescheduleToastRef = useRef(false);
+  const pendingRevokeUrlRef = useRef('');
 
   useEffect(() => {
     let cancelled = false;
@@ -178,7 +255,7 @@ export default function DetailTugasPage() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            aria-label="Kembali"
+            aria-label={t('common.back')}
             className="flex h-[36px] w-[28px] cursor-pointer items-center justify-start"
           >
             <span className="flex size-[36px] -translate-x-[8px] items-center justify-center rounded-full hover:bg-[#f8fafc]">
@@ -186,20 +263,20 @@ export default function DetailTugasPage() {
             </span>
           </button>
           <h1 className="font-montserrat text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#0f172a]">
-            Detail Tugas
+            {t('taskDetail.title')}
           </h1>
           <div className="h-[36px] w-[28px]" aria-hidden="true" />
         </div>
         <div className="flex flex-1 flex-col items-center justify-center gap-[12px] px-[24px] text-center">
           <p className="font-jakarta text-[14px] font-semibold text-[#0f172a]">
-            Tugas tidak ditemukan
+            {t('taskDetail.notFound')}
           </p>
           <button
             type="button"
             onClick={() => navigate('/')}
             className="cursor-pointer rounded-full bg-[#0fa968] px-[18px] py-[9px] font-jakarta text-[12px] font-semibold text-white"
           >
-            Kembali ke Beranda
+            {t('taskDetail.backHome')}
           </button>
         </div>
       </div>
@@ -215,20 +292,20 @@ export default function DetailTugasPage() {
     initialSchedule.year,
     initialSchedule.monthIndex,
     initialSchedule.day,
+    locale,
   );
   const dueDateDisplay = `${dayText} | ${task.timeLabel}`;
   const subtasks = task.subtasks || [];
 
   const handleConfirmComplete = () => {
-    completeTask(task.id);
+    pendingCompleteRef.current = true;
     setIsConfirmOpen(false);
-    showToast('Tugas Selesai');
   };
 
   const handleSaveReschedule = (nextSchedule) => {
     rescheduleTask(task.id, nextSchedule);
+    pendingRescheduleToastRef.current = true;
     setIsRescheduleOpen(false);
-    showToast('Jadwal Diperbarui');
   };
 
   const attachments = Array.isArray(task.attachments) ? task.attachments : [];
@@ -237,7 +314,11 @@ export default function DetailTugasPage() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const { items, error } = await processAttachmentFiles(files, attachments.length);
+    const { items, error } = await processAttachmentFiles(files, attachments.length, {
+      maxCountMessage: t('attachments.maxCount', { max: MAX_ATTACHMENTS_PER_TASK }),
+      maxSizeMessage: t('attachments.maxSize'),
+      fallbackPrefix: t('common.fileAttachmentFallback', { index: '' }).replace(/-$/, ''),
+    });
     setAttachmentError(error);
 
     if (items.length > 0) {
@@ -249,9 +330,9 @@ export default function DetailTugasPage() {
           task.id,
           items.map((item) => item.meta),
         );
-        showToast('Lampiran ditambahkan');
+        showToast(t('taskDetail.toastAttachmentAdded'));
       } catch {
-        setAttachmentError('Gagal menyimpan lampiran.');
+        setAttachmentError(t('taskDetail.attachmentSaveError'));
       }
     }
 
@@ -262,7 +343,7 @@ export default function DetailTugasPage() {
     try {
       const blob = await getAttachmentBlob(attachment.id);
       if (!blob) {
-        showToast('File lampiran tidak ditemukan');
+        showToast(t('taskDetail.toastAttachmentNotFound'));
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -278,14 +359,14 @@ export default function DetailTugasPage() {
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      showToast('Gagal membuka lampiran');
+      showToast(t('taskDetail.toastAttachmentOpenError'));
     }
   };
 
   const handleRemoveAttachment = (attachmentId) => {
     setAttachmentError('');
     removeTaskAttachment(task.id, attachmentId);
-    showToast('Lampiran dihapus');
+    showToast(t('taskDetail.toastAttachmentRemoved'));
   };
 
   return (
@@ -295,7 +376,7 @@ export default function DetailTugasPage() {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          aria-label="Kembali"
+          aria-label={t('common.back')}
           className="flex h-[36px] w-[28px] shrink-0 cursor-pointer items-center justify-start"
         >
           <span className="flex size-[36px] -translate-x-[8px] items-center justify-center rounded-full transition-colors hover:bg-[#f8fafc]">
@@ -304,7 +385,7 @@ export default function DetailTugasPage() {
         </button>
 
         <h1 className="font-montserrat text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#0f172a]">
-          Detail Tugas
+          {t('taskDetail.title')}
         </h1>
 
         <div className="h-[36px] w-[28px] shrink-0" aria-hidden="true" />
@@ -317,9 +398,9 @@ export default function DetailTugasPage() {
         </h2>
 
         {/* Batas Waktu */}
-        <section aria-label="Batas Waktu" className="flex flex-col gap-[6px]">
+        <section aria-label={t('taskDetail.dueDateAria')} className="flex flex-col gap-[6px]">
           <span className="font-jakarta text-[12px] font-bold leading-[16px] tracking-[0.6px] uppercase text-[#94a3b8]">
-            BATAS WAKTU
+            {t('taskDetail.dueDateLabel')}
           </span>
           <div className="flex items-center justify-between gap-[8px]">
             <div className="flex min-w-0 items-center">
@@ -339,35 +420,35 @@ export default function DetailTugasPage() {
 
             {isOverdue ? (
               <span className="shrink-0 rounded-full bg-[#ffe4e6] px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#dc2626] shadow-[0px_2px_8px_-1px_rgba(2,132,199,0.08)]">
-                TERLAMBAT
+                {t('status.overdue')}
               </span>
             ) : isCompleted ? (
               <span className="shrink-0 rounded-full bg-[#ebf5ff] px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#94a3b8] shadow-[0px_2px_8px_-1px_rgba(2,132,199,0.08)]">
-                SELESAI
+                {t('status.completed')}
               </span>
             ) : (
               <span className="shrink-0 rounded-full bg-[#ebf5ff] px-[12px] py-[4px] font-jakarta text-[11px] font-bold leading-[16.5px] tracking-[0.55px] uppercase text-[#0284c7] shadow-[0px_2px_8px_-1px_rgba(2,132,199,0.08)]">
-                DIKERJAKAN
+                {t('status.inProgress')}
               </span>
             )}
           </div>
         </section>
 
         {/* Deskripsi */}
-        <section aria-label="Deskripsi" className="flex flex-col gap-[6px]">
+        <section aria-label={t('taskDetail.descriptionLabel')} className="flex flex-col gap-[6px]">
           <h3 className="font-jakarta text-[12px] font-bold leading-[16px] tracking-[0.6px] uppercase text-[#94a3b8]">
-            DESKRIPSI
+            {t('taskDetail.descriptionLabel')}
           </h3>
           <p className="font-jakarta text-[13.5px] font-normal leading-[21.94px] text-[#475569]">
-            {task.description || 'Belum ada deskripsi untuk tugas ini.'}
+            {task.description || t('taskDetail.emptyDescription')}
           </p>
         </section>
 
         {/* Subtugas */}
-        <section aria-label="Subtugas" className="flex flex-col gap-[10px]">
+        <section aria-label={t('taskDetail.subtasksLabel')} className="flex flex-col gap-[10px]">
           <div className="flex items-center justify-between">
             <h3 className="font-jakarta text-[12px] font-bold leading-[16px] tracking-[0.6px] uppercase text-[#94a3b8]">
-              SUBTUGAS
+              {t('taskDetail.subtasksLabel')}
             </h3>
             <span className="font-jakarta text-[11px] font-semibold text-[#0fa968]">
               {task.progress}%
@@ -377,7 +458,7 @@ export default function DetailTugasPage() {
           {subtasks.length === 0 ? (
             <div className="rounded-[16px] border border-[#f1f5f9] bg-[#f8fafc] p-[16px]">
               <p className="font-jakarta text-[12px] text-[#64748b]">
-                Tidak ada daftar subtugas pada tugas ini.
+                {t('taskDetail.emptySubtasks')}
               </p>
             </div>
           ) : (
@@ -425,10 +506,10 @@ export default function DetailTugasPage() {
 
         {/* Lampiran (hanya tampil bila tugas memiliki lampiran) */}
         {attachments.length > 0 ? (
-          <section aria-label="Lampiran" className="flex flex-col gap-[10px]">
+          <section aria-label={t('taskDetail.attachmentsLabel')} className="flex flex-col gap-[10px]">
             <div className="flex items-center justify-between">
               <h3 className="font-jakarta text-[12px] font-bold leading-[16px] tracking-[0.6px] uppercase text-[#94a3b8]">
-                LAMPIRAN
+                {t('taskDetail.attachmentsLabel')}
               </h3>
               {attachments.length < MAX_ATTACHMENTS_PER_TASK && (
                 <button
@@ -436,7 +517,7 @@ export default function DetailTugasPage() {
                   onClick={() => attachmentInputRef.current?.click()}
                   className="cursor-pointer font-jakarta text-[11px] font-semibold text-[#0fa968] hover:underline"
                 >
-                  + Tambah
+                  {t('taskDetail.addMoreAttachment')}
                 </button>
               )}
             </div>
@@ -448,6 +529,7 @@ export default function DetailTugasPage() {
                   previewUrl={previewUrls[att.id]}
                   onOpen={handleOpenAttachment}
                   onDelete={handleRemoveAttachment}
+                  t={t}
                 />
               ))}
             </div>
@@ -464,7 +546,7 @@ export default function DetailTugasPage() {
               onClick={() => attachmentInputRef.current?.click()}
               className="flex w-full cursor-pointer items-center justify-center gap-[6px] rounded-[14px] border border-dashed border-[#cbd5e1] py-[11px] font-jakarta text-[12px] font-semibold text-[#047857] transition-colors hover:border-[#0fa968] hover:bg-[#ecfdf5]/50"
             >
-              <span>+ Tambah Lampiran</span>
+              <span>{t('taskDetail.addAttachment')}</span>
             </button>
             {attachmentError && (
               <p className="font-jakarta text-[11px] font-medium text-[#dc2626]">
@@ -480,7 +562,7 @@ export default function DetailTugasPage() {
         {isCompleted ? (
           <div className="flex w-full items-center justify-center rounded-[16px] bg-[#f1f5f9] py-[16px] drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)]">
             <span className="font-jakarta text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#64748b]">
-              Selesai
+              {t('taskDetail.completedBtn')}
             </span>
           </div>
         ) : isOverdue ? (
@@ -490,14 +572,14 @@ export default function DetailTugasPage() {
               onClick={() => setIsRescheduleOpen((prev) => !prev)}
               className="flex h-[48px] cursor-pointer items-center justify-center rounded-[16px] border-2 border-[#0fa968] bg-white px-[14px] font-jakarta text-[14px] font-bold tracking-[-0.35px] text-[#0fa968] transition-colors hover:bg-[#ecfdf5]"
             >
-              Ubah Jadwal
+              {t('taskDetail.reschedule')}
             </button>
             <button
               type="button"
               onClick={() => setIsConfirmOpen(true)}
               className="flex h-[48px] cursor-pointer items-center justify-center rounded-[16px] bg-[#0fa968] px-[12px] font-jakarta text-[14px] font-bold tracking-[-0.35px] text-white shadow-[0px_4px_6px_-1px_rgba(0,0,0,0.1),0px_2px_4px_-2px_rgba(0,0,0,0.1)] transition-transform active:scale-[0.98]"
             >
-              Tandai Selesai
+              {t('taskDetail.markComplete')}
             </button>
           </div>
         ) : (
@@ -506,65 +588,68 @@ export default function DetailTugasPage() {
             onClick={() => setIsConfirmOpen(true)}
             className="flex w-full cursor-pointer items-center justify-center rounded-[16px] bg-[#0fa968] py-[16px] font-jakarta text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-white drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] transition-transform active:scale-[0.98]"
           >
-            Tandai Selesai
+            {t('taskDetail.markComplete')}
           </button>
         )}
       </div>
 
-      {isConfirmOpen && (
-        <ConfirmCompleteModal
-          taskTitle={task.title}
-          onCancel={() => setIsConfirmOpen(false)}
-          onConfirm={handleConfirmComplete}
-        />
-      )}
+      <AnimatePresence
+        onExitComplete={() => {
+          if (pendingCompleteRef.current) {
+            pendingCompleteRef.current = false;
+            completeTask(task.id);
+            showToast(t('taskDetail.toastCompleted'));
+          }
+        }}
+      >
+        {isConfirmOpen && (
+          <ConfirmCompleteModal
+            key="confirm-complete-modal"
+            taskTitle={task.title}
+            onCancel={() => setIsConfirmOpen(false)}
+            onConfirm={handleConfirmComplete}
+          />
+        )}
+      </AnimatePresence>
 
-      {isRescheduleOpen && (
-        <SchedulePickerModal
-          initialSchedule={initialSchedule}
-          onClose={() => setIsRescheduleOpen(false)}
-          onSave={handleSaveReschedule}
-        />
-      )}
+      <AnimatePresence
+        onExitComplete={() => {
+          if (pendingRescheduleToastRef.current) {
+            pendingRescheduleToastRef.current = false;
+            showToast(t('taskDetail.toastRescheduled'));
+          }
+        }}
+      >
+        {isRescheduleOpen && (
+          <SchedulePickerModal
+            key="reschedule-picker-modal"
+            initialSchedule={initialSchedule}
+            onClose={() => setIsRescheduleOpen(false)}
+            onSave={handleSaveReschedule}
+          />
+        )}
+      </AnimatePresence>
 
-      {previewModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Pratinjau ${previewModal.name}`}
-          onClick={() => {
-            URL.revokeObjectURL(previewModal.url);
-            setPreviewModal(null);
-          }}
-        >
-          <div
-            className="relative flex max-h-[85dvh] w-full max-w-[360px] flex-col overflow-hidden rounded-[20px] bg-white p-3 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
-              <p className="truncate font-jakarta text-[13px] font-bold text-[#0f172a]">
-                {previewModal.name}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  URL.revokeObjectURL(previewModal.url);
-                  setPreviewModal(null);
-                }}
-                className="cursor-pointer rounded-full bg-[#f1f5f9] px-2.5 py-1 font-jakarta text-[12px] font-bold text-[#475569]"
-              >
-                Tutup
-              </button>
-            </div>
-            <img
-              src={previewModal.url}
-              alt={previewModal.name}
-              className="max-h-[70dvh] w-full rounded-[12px] object-contain bg-[#f8fafc]"
-            />
-          </div>
-        </div>
-      )}
+      <AnimatePresence
+        onExitComplete={() => {
+          if (pendingRevokeUrlRef.current) {
+            URL.revokeObjectURL(pendingRevokeUrlRef.current);
+            pendingRevokeUrlRef.current = '';
+          }
+        }}
+      >
+        {previewModal && (
+          <AttachmentPreviewModal
+            key="attachment-preview-modal"
+            modal={previewModal}
+            t={t}
+            onClose={() => {
+              pendingRevokeUrlRef.current = previewModal.url;
+              setPreviewModal(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

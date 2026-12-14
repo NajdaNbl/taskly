@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTasks } from '../context/useTasks';
+import { useT } from '../i18n';
 import {
   doesTaskMatchDate,
   getDeviceWeekStrip,
@@ -15,12 +16,13 @@ export default function WeeklyCalendarStrip({
   showHariIniLabel = false,
 }) {
   const { tasks } = useTasks();
-  const days = useMemo(() => daysProp || getDeviceWeekStrip(5), [daysProp]);
+  const { t, locale } = useT();
+  const days = useMemo(() => daysProp || getDeviceWeekStrip(5, locale), [daysProp, locale]);
   const today = useMemo(() => getTodayParts(), []);
 
   return (
     <section
-      aria-label="Kalender Mingguan"
+      aria-label={t('calendarStrip.ariaLabel')}
       className="flex w-full items-center gap-[8px]"
     >
       {days.map((day) => {
@@ -70,7 +72,7 @@ export default function WeeklyCalendarStrip({
                   : 'font-medium text-[#94a3b8]'
               }`}
             >
-              {showHariIniLabel && day.isoKey === today.isoKey ? 'Hari Ini' : day.label}
+              {showHariIniLabel && day.isoKey === today.isoKey ? t('common.today') : day.label}
             </span>
           </button>
         );

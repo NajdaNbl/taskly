@@ -3,17 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import iconArrowLeft from '../assets/icon-arrow-left.svg';
 import TaskListCard from '../components/TaskListCard';
 import { useTasks } from '../context/useTasks';
+import { useT } from '../i18n';
 import { getTodayParts } from '../utils/calendarDates';
 
 const FILTER_PILLS = [
-  { id: 'all', label: 'Semua' },
-  { id: 'today', label: 'Hari Ini' },
-  { id: 'week', label: 'Minggu Ini' },
-  { id: 'overdue', label: 'Terlambat' },
+  { id: 'all', labelKey: 'allTasks.filters.all' },
+  { id: 'today', labelKey: 'allTasks.filters.today' },
+  { id: 'week', labelKey: 'allTasks.filters.week' },
+  { id: 'overdue', labelKey: 'allTasks.filters.overdue' },
 ];
 
 export default function SemuaTugasPage() {
   const { tasks, openAddTask } = useTasks();
+  const { t } = useT();
   const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState('all');
 
@@ -41,16 +43,16 @@ export default function SemuaTugasPage() {
 
     const grouped = [];
     if (todayItems.length > 0) {
-      grouped.push({ key: 'today', heading: 'HARI INI', items: todayItems });
+      grouped.push({ key: 'today', heading: t('allTasks.sections.today'), items: todayItems });
     }
     if (upcomingItems.length > 0) {
-      grouped.push({ key: 'upcoming', heading: 'MENDATANG', items: upcomingItems });
+      grouped.push({ key: 'upcoming', heading: t('allTasks.sections.upcoming'), items: upcomingItems });
     }
     if (pastItems.length > 0) {
-      grouped.push({ key: 'past', heading: 'SEBELUMNYA', items: pastItems });
+      grouped.push({ key: 'past', heading: t('allTasks.sections.past'), items: pastItems });
     }
     return grouped;
-  }, [filteredTasks, todayDayNum]);
+  }, [filteredTasks, todayDayNum, t]);
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-white">
@@ -59,7 +61,7 @@ export default function SemuaTugasPage() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            aria-label="Kembali"
+            aria-label={t('common.back')}
             className="relative flex h-[36px] w-[28px] shrink-0 cursor-pointer items-center justify-start"
           >
             <span className="flex size-[36px] -translate-x-[8px] items-center justify-center rounded-full transition-colors hover:bg-[#f8fafc]">
@@ -68,7 +70,7 @@ export default function SemuaTugasPage() {
           </button>
 
           <h1 className="font-montserrat text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#0f172a]">
-            Semua Tugas
+            {t('allTasks.title')}
           </h1>
 
           <div className="h-[36px] w-[28px] shrink-0" aria-hidden="true" />
@@ -76,7 +78,7 @@ export default function SemuaTugasPage() {
 
         <div
           role="tablist"
-          aria-label="Filter tugas"
+          aria-label={t('allTasks.filterAria')}
           className="flex h-[54px] w-full items-center gap-[10px] overflow-x-auto bg-white px-[24px] no-scrollbar"
         >
           {FILTER_PILLS.map((pill) => {
@@ -94,7 +96,7 @@ export default function SemuaTugasPage() {
                     : 'border border-[#f1f5f9] bg-white px-[21px] py-[9px] text-[#64748b] drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] hover:text-[#0f172a]'
                 }`}
               >
-                {pill.label}
+                {t(pill.labelKey)}
               </button>
             );
           })}
@@ -106,20 +108,20 @@ export default function SemuaTugasPage() {
           <div className="flex flex-col items-center gap-[10px] rounded-[20px] border border-[#d1fae5] bg-[#ecfdf5]/60 p-[24px] text-center">
             <p className="font-montserrat text-[14px] font-bold text-[#0f172a]">
               {tasks.length === 0
-                ? 'Belum ada tugas'
-                : 'Tidak ada tugas di filter ini'}
+                ? t('allTasks.emptyNoTasksTitle')
+                : t('allTasks.emptyFilteredTitle')}
             </p>
             <p className="font-jakarta text-[12px] text-[#64748b]">
               {tasks.length === 0
-                ? 'Tambahkan tugas pertamamu untuk mulai menyusun jadwal belajarmu.'
-                : 'Coba pilih filter lain atau tambahkan tugas baru.'}
+                ? t('allTasks.emptyNoTasksSubtitle')
+                : t('allTasks.emptyFilteredSubtitle')}
             </p>
             <button
               type="button"
               onClick={openAddTask}
               className="mt-[2px] cursor-pointer rounded-full bg-[#0fa968] px-[18px] py-[9px] font-montserrat text-[12px] font-semibold text-white shadow-[0px_4px_12px_rgba(15,169,104,0.3)] transition-transform active:scale-95"
             >
-              {tasks.length === 0 ? 'Tambah tugas pertama' : 'Tambah tugas'}
+              {tasks.length === 0 ? t('allTasks.addFirstTask') : t('allTasks.addTask')}
             </button>
           </div>
         ) : (

@@ -2,6 +2,7 @@ import iconProgressAlert from '../assets/icon-progress-alert.svg';
 import iconTaskFlame from '../assets/icon-task-flame.svg';
 import iconTaskLeaf from '../assets/icon-task-leaf.svg';
 import iconTaskTarget from '../assets/icon-task-target.svg';
+import { useT } from '../i18n';
 
 const LIST_ACCENT_MAP = {
   orange: {
@@ -35,6 +36,7 @@ const LIST_ACCENT_MAP = {
 };
 
 export default function TaskListCard({ task, onAdvanceSubtask }) {
+  const { t } = useT();
   const theme = LIST_ACCENT_MAP[task.accent] || LIST_ACCENT_MAP.emerald;
   const totalSubtasks = task.subtasksTotal || theme.defaultSubtasks;
   const clampedProgress = Math.max(0, Math.min(100, Number(task.progress) || 0));
@@ -66,7 +68,7 @@ export default function TaskListCard({ task, onAdvanceSubtask }) {
               {task.title}
             </h3>
             <p className="font-montserrat text-[11px] font-medium leading-[16.5px] text-[#94a3b8]">
-              {totalSubtasks} Subtugas
+              {t('common.subtasksCount', { count: totalSubtasks })}
             </p>
           </div>
         </div>
@@ -83,7 +85,7 @@ export default function TaskListCard({ task, onAdvanceSubtask }) {
           aria-valuenow={fillPercent}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={`Progres ${task.title}`}
+          aria-label={t('common.progressAria', { title: task.title })}
         >
           {fillPercent > 0 && (
             <div
@@ -93,7 +95,7 @@ export default function TaskListCard({ task, onAdvanceSubtask }) {
           )}
         </div>
         <span className="shrink-0 font-montserrat text-[11px] font-medium leading-[16.5px] whitespace-nowrap text-[#94a3b8]">
-          {doneSubtasks} dari {totalSubtasks}
+          {t('common.ofTotal', { done: doneSubtasks, total: totalSubtasks })}
         </span>
       </div>
     </article>

@@ -3,12 +3,15 @@ import { INITIAL_TASKS } from '../data/initialTasks';
 import {
   deleteAttachmentBlob,
   deleteAttachmentBlobs,
+  detectInitialLanguage,
+  getStoredLanguage,
   getStoredProfile,
   getStoredSelectedDay,
   getStoredTasks,
   loginOfflineAccount,
   logoutOfflineAccount,
   registerOfflineAccount,
+  saveStoredLanguage,
   saveStoredProfile,
   saveStoredSelectedDay,
   saveStoredTasks,
@@ -25,7 +28,8 @@ const DEFAULT_PROFILE = {
   avatar: '',
   avatarSeed: '',
   avatarStyle: 'fun-emoji',
-  language: 'Indonesia',
+  avatarBg: '',
+  language: getStoredLanguage(detectInitialLanguage()),
   reminderEnabled: false,
   notificationsEnabled: false,
 };
@@ -46,6 +50,7 @@ export function TaskProvider({ children }) {
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const toastTimerRef = useRef(null);
+  const pendingAddTaskToastRef = useRef('');
 
   useEffect(() => {
     saveStoredTasks(tasks);
@@ -57,6 +62,10 @@ export function TaskProvider({ children }) {
 
   useEffect(() => {
     saveStoredProfile(profile);
+    if (profile?.language) {
+      saveStoredLanguage(profile.language);
+      document.documentElement.lang = profile.language === 'English' ? 'en' : 'id';
+    }
   }, [profile]);
 
   const updateProfile = (patch) => {
@@ -128,8 +137,25 @@ export function TaskProvider({ children }) {
     }, 2600);
   };
 
-  const openAddTask = () => setIsAddTaskOpen(true);
-  const closeAddTask = () => setIsAddTaskOpen(false);
+  const openAddTask = () => {
+    pendingAddTaskToastRef.current = '';
+    setIsAddTaskOpen(true);
+  };
+
+  const closeAddTask = (afterCloseToast) => {
+    if (typeof afterCloseToast === 'string' && afterCloseToast) {
+      pendingAddTaskToastRef.current = afterCloseToast;
+    }
+    setIsAddTaskOpen(false);
+  };
+
+  const flushPendingAddTaskToast = () => {
+    if (pendingAddTaskToastRef.current) {
+      const msg = pendingAddTaskToastRef.current;
+      pendingAddTaskToastRef.current = '';
+      showToast(msg);
+    }
+  };
 
   const activeTaskCount = tasks.filter((task) => task.status !== 'completed').length;
 
@@ -376,6 +402,7 @@ export function TaskProvider({ children }) {
         isAddTaskOpen,
         openAddTask,
         closeAddTask,
+        flushPendingAddTaskToast,
         toastMessage,
         showToast,
         addTask,

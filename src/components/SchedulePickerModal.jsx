@@ -1,21 +1,30 @@
-import { useMemo, useState } from 'react';
+import { motion, useIsPresent, useReducedMotion } from 'framer-motion';
+import { useMemo, useRef, useState } from 'react';
 import iconScheduleHeaderCal from '../assets/icon-schedule-header-cal.svg';
 import iconStepperLeft from '../assets/icon-stepper-left.svg';
 import iconStepperRight from '../assets/icon-stepper-right.svg';
+import { useT } from '../i18n';
 import {
   formatScheduleDateLabel,
   formatTimeRangeLabel,
   getDefaultSchedule,
   getDeviceTimezoneLabel,
-  MONTH_NAMES_ID,
+  getMondayFirstIndex,
+  getMonthName,
+  getWeekdayNarrowMondayFirst,
   pad2,
   toIsoDateKey,
   toScheduleIso,
 } from '../utils/calendarDates';
-
-const MINI_WEEKDAYS = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
+import {
+  INSTANT_TRANSITION,
+  OVERLAY_TRANSITION,
+  POPUP_TRANSITION,
+} from '../utils/figmaMotion';
+import { useModalBackHandler } from '../utils/useModalBackHandler';
 
 function TimeDigitBox({ value, max, label, onChange }) {
+  const { t } = useT();
   const [draft, setDraft] = useState(null);
 
   const displayValue = draft !== null ? draft : pad2(value);
@@ -42,7 +51,7 @@ function TimeDigitBox({ value, max, label, onChange }) {
       <button
         type="button"
         onClick={() => step(1)}
-        aria-label={`Tambah ${label}`}
+        aria-label={t('schedulePicker.incrementAria', { label })}
         className="absolute top-[2px] right-[4px] cursor-pointer px-[3px] text-[8px] leading-none text-[#94a3b8] hover:text-[#059669]"
       >
         ▲
@@ -76,7 +85,7 @@ function TimeDigitBox({ value, max, label, onChange }) {
       <button
         type="button"
         onClick={() => step(-1)}
-        aria-label={`Kurangi ${label}`}
+        aria-label={t('schedulePicker.decrementAria', { label })}
         className="absolute right-[4px] bottom-[2px] cursor-pointer px-[3px] text-[8px] leading-none text-[#94a3b8] hover:text-[#059669]"
       >
         ▼
@@ -90,6 +99,10 @@ export default function SchedulePickerModal({
   onClose,
   onSave,
 }) {
+  const { t, locale } = useT();
+  const isPresent = useIsPresent();
+  const shouldReduceMotion = useReducedMotion();
+  const isClosingRef = useRef(false);
   const defaults = useMemo(
     () => initialSchedule || getDefaultSchedule(),
     [initialSchedule],
@@ -128,8 +141,10 @@ export default function SchedulePickerModal({
     setCalMonth(dt.getMonth());
   };
 
+  const miniWeekdays = useMemo(() => getWeekdayNarrowMondayFirst(locale), [locale]);
+
   const miniCells = useMemo(() => {
-    const firstDow = new Date(calYear, calMonth, 1).getDay();
+    const firstDow = getMondayFirstIndex(new Date(calYear, calMonth, 1).getDay());
     const totalDays = new Date(calYear, calMonth + 1, 0).getDate();
     const cells = [];
     for (let i = 0; i < firstDow; i += 1) cells.push(null);
@@ -137,8 +152,17 @@ export default function SchedulePickerModal({
     return cells;
   }, [calYear, calMonth]);
 
+  const handleRequestClose = () => {
+    if (!isPresent || isClosingRef.current) return;
+    isClosingRef.current = true;
+    onClose?.();
+  };
+
+  useModalBackHandler(isPresent, handleRequestClose);
+
   const handleConfirm = () => {
-    if (!isTimeValid) return;
+    if (!isTimeValid || !isPresent || isClosingRef.current) return;
+    isClosingRef.current = true;
     onSave({
       year,
       monthIndex,
@@ -155,20 +179,33 @@ export default function SchedulePickerModal({
     });
   };
 
+  const overlayTransition = shouldReduceMotion ? INSTANT_TRANSITION : OVERLAY_TRANSITION;
+  const popupTransition = shouldReduceMotion ? INSTANT_TRANSITION : POPUP_TRANSITION;
+
   return (
     <div
-      className="fixed inset-y-0 left-1/2 z-50 flex w-full max-w-[393px] -translate-x-1/2 items-center justify-center px-[20px]"
+      className={`fixed inset-y-0 left-1/2 z-50 flex w-full max-w-[393px] -translate-x-1/2 items-center justify-center px-[20px] ${
+        !isPresent ? 'pointer-events-none' : ''
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="atur-jadwal-title"
     >
-      <div
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={overlayTransition}
         className="absolute inset-0 bg-[rgba(15,23,42,0.5)]"
-        onClick={onClose}
+        onClick={handleRequestClose}
         aria-hidden="true"
       />
 
-      <div
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+        transition={popupTransition}
         onClick={(e) => e.stopPropagation()}
         className="relative z-10 flex w-full max-w-[328px] flex-col overflow-hidden rounded-[28px] border border-white/60 bg-[rgba(255,255,255,0.96)] shadow-[0px_20px_45px_-10px_rgba(0,0,0,0.22),0px_0px_1px_1px_rgba(0,0,0,0.05)] backdrop-blur-[24px]"
       >
@@ -185,10 +222,10 @@ export default function SchedulePickerModal({
             id="atur-jadwal-title"
             className="pt-[6px] text-center font-jakarta text-[16px] font-bold leading-[24px] tracking-[-0.4px] text-[#0f172a]"
           >
-            Atur Jadwal
+            {t('schedulePicker.title')}
           </h2>
           <p className="text-center font-jakarta text-[12px] font-medium leading-[16px] text-[#94a3b8]">
-            Tentukan tanggal &amp; waktu pengerjaan
+            {t('schedulePicker.subtitle')}
           </p>
         </div>
 
@@ -198,10 +235,10 @@ export default function SchedulePickerModal({
           <div className="flex flex-col gap-[8px] rounded-[16px] border border-[#f1f5f9] bg-[#f8fafc] p-[13px]">
             <div className="flex items-center justify-between">
               <span className="font-jakarta text-[10px] font-bold leading-[15px] tracking-[0.5px] uppercase text-[#94a3b8]">
-                TANGGAL
+                {t('schedulePicker.dateLabel')}
               </span>
               <span className="font-jakarta text-[11px] font-bold leading-[16.5px] text-[#059669]">
-                {MONTH_NAMES_ID[monthIndex]} {year}
+                {getMonthName(monthIndex, locale)} {year}
               </span>
             </div>
 
@@ -220,7 +257,7 @@ export default function SchedulePickerModal({
                   {day}
                 </span>
                 <span className="truncate font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
-                  {formatScheduleDateLabel(year, monthIndex, day)}
+                  {formatScheduleDateLabel(year, monthIndex, day, locale)}
                 </span>
               </button>
 
@@ -228,7 +265,7 @@ export default function SchedulePickerModal({
                 <button
                   type="button"
                   onClick={() => stepDay(-1)}
-                  aria-label="Tanggal sebelumnya"
+                  aria-label={t('schedulePicker.prevDateAria')}
                   className="flex size-[28px] cursor-pointer items-center justify-center rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] hover:bg-[#f1f5f9]"
                 >
                   <img src={iconStepperLeft} alt="" className="block size-[14px]" />
@@ -236,7 +273,7 @@ export default function SchedulePickerModal({
                 <button
                   type="button"
                   onClick={() => stepDay(1)}
-                  aria-label="Tanggal berikutnya"
+                  aria-label={t('schedulePicker.nextDateAria')}
                   className="flex size-[28px] cursor-pointer items-center justify-center rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] hover:bg-[#f1f5f9]"
                 >
                   <img src={iconStepperRight} alt="" className="block size-[14px]" />
@@ -250,18 +287,18 @@ export default function SchedulePickerModal({
                   <button
                     type="button"
                     onClick={() => stepCalMonth(-1)}
-                    aria-label="Bulan kalender sebelumnya"
+                    aria-label={t('schedulePicker.prevCalMonthAria')}
                     className="flex size-[24px] cursor-pointer items-center justify-center rounded-[6px] hover:bg-[#f1f5f9]"
                   >
                     <img src={iconStepperLeft} alt="" className="block size-[12px]" />
                   </button>
                   <span className="font-jakarta text-[11px] font-bold text-[#0f172a]">
-                    {MONTH_NAMES_ID[calMonth]} {calYear}
+                    {getMonthName(calMonth, locale)} {calYear}
                   </span>
                   <button
                     type="button"
                     onClick={() => stepCalMonth(1)}
-                    aria-label="Bulan kalender berikutnya"
+                    aria-label={t('schedulePicker.nextCalMonthAria')}
                     className="flex size-[24px] cursor-pointer items-center justify-center rounded-[6px] hover:bg-[#f1f5f9]"
                   >
                     <img src={iconStepperRight} alt="" className="block size-[12px]" />
@@ -269,7 +306,7 @@ export default function SchedulePickerModal({
                 </div>
 
                 <div className="grid grid-cols-7 text-center">
-                  {MINI_WEEKDAYS.map((w, idx) => (
+                  {miniWeekdays.map((w, idx) => (
                     <span
                       key={idx}
                       className="font-jakarta text-[10px] font-semibold text-[#94a3b8]"
@@ -312,13 +349,13 @@ export default function SchedulePickerModal({
           {/* 2. Mulai Tugas */}
           <div className="flex flex-col gap-[10px] rounded-[16px] bg-[#f8fafc] p-[12px]">
             <span className="font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
-              Mulai tugas
+              {t('schedulePicker.startTask')}
             </span>
             <div className="flex items-center justify-center gap-[8px]">
               <TimeDigitBox
                 value={startHour}
                 max={23}
-                label="JAM"
+                label={t('schedulePicker.hourLabel')}
                 onChange={setStartHour}
               />
               <span className="font-jakarta text-[22px] font-normal leading-[28px] text-[#64748b]">
@@ -327,7 +364,7 @@ export default function SchedulePickerModal({
               <TimeDigitBox
                 value={startMinute}
                 max={59}
-                label="MENIT"
+                label={t('schedulePicker.minuteLabel')}
                 onChange={setStartMinute}
               />
             </div>
@@ -336,13 +373,13 @@ export default function SchedulePickerModal({
           {/* 3. Batas Akhir */}
           <div className="flex flex-col gap-[10px] rounded-[16px] bg-[#f8fafc] p-[12px]">
             <span className="font-jakarta text-[12px] font-bold leading-[15px] text-[#1e293b]">
-              Batas akhir
+              {t('schedulePicker.dueTime')}
             </span>
             <div className="flex items-center justify-center gap-[8px]">
               <TimeDigitBox
                 value={endHour}
                 max={23}
-                label="JAM"
+                label={t('schedulePicker.hourLabel')}
                 onChange={setEndHour}
               />
               <span className="font-jakarta text-[22px] font-normal leading-[28px] text-[#64748b]">
@@ -351,7 +388,7 @@ export default function SchedulePickerModal({
               <TimeDigitBox
                 value={endMinute}
                 max={59}
-                label="MENIT"
+                label={t('schedulePicker.minuteLabel')}
                 onChange={setEndMinute}
               />
             </div>
@@ -359,11 +396,11 @@ export default function SchedulePickerModal({
 
           {!isTimeValid ? (
             <p className="font-jakarta text-[11px] font-medium leading-[16px] text-[#dc2626]">
-              Waktu mulai harus sebelum batas akhir.
+              {t('schedulePicker.invalidTime')}
             </p>
           ) : (
             <p className="font-jakarta text-[10px] font-normal leading-[16px] text-[#64748b]">
-              Zona waktu {timezoneLabel} · Mulai sebelum batas akhir.
+              {t('schedulePicker.timezoneNote', { tz: timezoneLabel })}
             </p>
           )}
         </div>
@@ -372,14 +409,15 @@ export default function SchedulePickerModal({
         <div className="grid h-[55px] w-full grid-cols-2 border-t border-[rgba(226,232,240,0.8)] bg-[rgba(248,250,252,0.5)]">
           <button
             type="button"
-            onClick={onClose}
+            disabled={!isPresent}
+            onClick={handleRequestClose}
             className="flex h-full cursor-pointer items-center justify-center font-jakarta text-[12px] font-semibold leading-[16px] text-[#64748b] transition-colors hover:bg-[#f1f5f9]/60"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="button"
-            disabled={!isTimeValid}
+            disabled={!isTimeValid || !isPresent}
             onClick={handleConfirm}
             className={`flex h-full items-center justify-center border-l border-[rgba(226,232,240,0.8)] font-jakarta text-[12px] font-bold leading-[16px] text-[#059669] transition-colors ${
               isTimeValid
@@ -387,10 +425,10 @@ export default function SchedulePickerModal({
                 : 'cursor-not-allowed opacity-40'
             }`}
           >
-            Simpan Jadwal
+            {t('schedulePicker.saveSchedule')}
           </button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

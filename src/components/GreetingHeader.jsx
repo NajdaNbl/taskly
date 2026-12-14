@@ -1,11 +1,12 @@
+import { useT } from '../i18n';
 import ProfileAvatar from './ProfileAvatar';
 
-function getTimeOfDayGreeting() {
+function getTimeOfDayKey() {
   const hour = new Date().getHours();
-  if (hour >= 4 && hour < 11) return 'Pagi';
-  if (hour >= 11 && hour < 15) return 'Siang';
-  if (hour >= 15 && hour < 18) return 'Sore';
-  return 'Malam';
+  if (hour >= 4 && hour < 11) return 'morning';
+  if (hour >= 11 && hour < 15) return 'afternoon';
+  if (hour >= 15 && hour < 18) return 'evening';
+  return 'night';
 }
 
 export default function GreetingHeader({
@@ -13,24 +14,27 @@ export default function GreetingHeader({
   avatar = '',
   avatarSeed = '',
   avatarStyle = 'fun-emoji',
+  avatarBg = '',
   activeTaskCount = 0,
 }) {
+  const { t } = useT();
   const firstName = name.trim().split(/\s+/)[0] || '';
-  const timeGreeting = getTimeOfDayGreeting();
+  const timeWord = t(`home.${getTimeOfDayKey()}`);
   const greetingText = firstName
-    ? `Semangat ${timeGreeting}, ${firstName}! ✨`
-    : `Semangat ${timeGreeting}! ✨`;
+    ? t('home.greetingWithName', { time: timeWord, name: firstName })
+    : t('home.greetingNoName', { time: timeWord });
 
   return (
     <section
       className="flex w-full items-center gap-[8px] pt-[4px]"
-      aria-label="Sapaan pengguna"
+      aria-label={t('home.greetingAria')}
     >
       <div className="size-[44px] shrink-0 overflow-hidden rounded-[16px] shadow-[0px_0px_0px_2px_white,0px_1px_2px_0px_rgba(0,0,0,0.05)]">
         <ProfileAvatar
           src={avatar}
           avatarSeed={avatarSeed}
           avatarStyle={avatarStyle}
+          avatarBg={avatarBg}
           name={name}
         />
       </div>
@@ -39,7 +43,7 @@ export default function GreetingHeader({
           {greetingText}
         </h1>
         <p className="font-jakarta text-[12px] font-normal leading-[16px] text-[#64748b]">
-          Kamu punya {activeTaskCount} tugas aktif hari ini
+          {t('home.activeTasksCount', { count: activeTaskCount })}
         </p>
       </div>
     </section>

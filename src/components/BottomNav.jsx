@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { useTasks } from '../context/useTasks';
+import { useT } from '../i18n';
 
 function BerandaIcon() {
   return (
@@ -133,23 +134,24 @@ function NavIconLink({ to, label, IconComponent }) {
 
 export default function BottomNav() {
   const { openAddTask } = useTasks();
+  const { t } = useT();
 
   return (
     <nav
-      aria-label="Navigasi utama"
+      aria-label={t('nav.mainAria')}
       className="fixed bottom-0 left-1/2 z-30 flex min-h-[80px] w-full max-w-[393px] -translate-x-1/2 items-center justify-between border-t border-[#f1f5f9] bg-[rgba(255,255,255,0.95)] px-[20px] pt-[13px] pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-[12px]"
     >
-      <NavIconLink to="/" label="Beranda" IconComponent={BerandaIcon} />
-      <NavIconLink to="/jadwal" label="Jadwal" IconComponent={JadwalIcon} />
+      <NavIconLink to="/" label={t('nav.home')} IconComponent={BerandaIcon} />
+      <NavIconLink to="/jadwal" label={t('nav.schedule')} IconComponent={JadwalIcon} />
 
       <button
         type="button"
         onClick={openAddTask}
-        aria-label="Tambah Tugas"
+        aria-label={t('nav.addTaskAria')}
         className="flex h-[42.26px] shrink-0 cursor-pointer items-center rounded-full bg-[#0fa968] px-[14.79px] drop-shadow-[0px_4.226px_8.451px_rgba(15,169,104,0.4)] transition-transform hover:brightness-105 active:scale-95"
       >
         <span className="font-montserrat text-[11.621px] font-semibold leading-[17.431px] tracking-[-0.2905px] whitespace-nowrap text-white">
-          Tambah tugas
+          {t('nav.addTaskButton')}
         </span>
         <span className="ml-[6.338px] flex size-[21.128px] items-center justify-center rounded-full bg-white pb-[1px]">
           <span className="font-montserrat text-[12.677px] font-bold leading-[16.903px] text-[#0fa968]">
@@ -158,8 +160,8 @@ export default function BottomNav() {
         </span>
       </button>
 
-      <NavIconLink to="/kalender" label="Kalender" IconComponent={KalenderIcon} />
-      <NavIconLink to="/profil" label="Profil" IconComponent={ProfilIcon} />
+      <NavIconLink to="/kalender" label={t('nav.calendar')} IconComponent={KalenderIcon} />
+      <NavIconLink to="/profil" label={t('nav.profile')} IconComponent={ProfilIcon} />
     </nav>
   );
 }

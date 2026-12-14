@@ -1,34 +1,35 @@
-export const MONTH_NAMES_ID = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
-];
+export function getMonthName(monthIndex, locale = 'id-ID') {
+  const dt = new Date(2026, monthIndex, 1);
+  return new Intl.DateTimeFormat(locale, { month: 'long' }).format(dt);
+}
 
-export const MONTH_SHORT_ID = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-];
+export function getMonthShortName(monthIndex, locale = 'id-ID') {
+  const dt = new Date(2026, monthIndex, 1);
+  return new Intl.DateTimeFormat(locale, { month: 'short' }).format(dt);
+}
 
-export const WEEKDAY_SHORT_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+export function getWeekdayShort(dayOfWeek, locale = 'id-ID') {
+  // 2026-01-04 is Sunday (0) .. 2026-01-10 is Saturday (6)
+  const dt = new Date(2026, 0, 4 + dayOfWeek);
+  return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(dt);
+}
+
+export function getWeekdayLong(dayOfWeek, locale = 'id-ID') {
+  const dt = new Date(2026, 0, 4 + dayOfWeek);
+  return new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(dt);
+}
+
+export function getWeekdayNarrowMondayFirst(locale = 'id-ID') {
+  // 2026-01-05 is Monday .. 2026-01-11 is Sunday
+  return Array.from({ length: 7 }, (_, i) => {
+    const dt = new Date(2026, 0, 5 + i);
+    return new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(dt);
+  });
+}
+
+export function getMondayFirstIndex(jsDay) {
+  return (jsDay + 6) % 7;
+}
 
 export function getDeviceTimezoneLabel() {
   const offsetMinutes = -new Date().getTimezoneOffset();
@@ -63,9 +64,24 @@ export function pad2(num) {
   return String(Math.max(0, Number(num) || 0)).padStart(2, '0');
 }
 
-export function formatScheduleDateLabel(year, monthIndex, day) {
+export function formatScheduleDateLabel(year, monthIndex, day, locale = 'id-ID') {
   const dt = new Date(year, monthIndex, day);
-  return `${WEEKDAY_LONG_ID[dt.getDay()]}, ${dt.getDate()} ${MONTH_SHORT_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(dt);
+}
+
+export function formatFullDateHeading(year, monthIndex, day, locale = 'id-ID') {
+  const dt = new Date(year, monthIndex, day);
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(dt);
 }
 
 export function formatTimeRangeLabel(startHour, startMinute, endHour, endMinute) {
@@ -75,15 +91,6 @@ export function formatTimeRangeLabel(startHour, startMinute, endHour, endMinute)
 export function toScheduleIso(year, monthIndex, day, hour, minute) {
   return new Date(year, monthIndex, day, hour, minute, 0, 0).toISOString();
 }
-export const WEEKDAY_LONG_ID = [
-  'Minggu',
-  'Senin',
-  'Selasa',
-  'Rabu',
-  'Kamis',
-  'Jumat',
-  'Sabtu',
-];
 
 export function getTodayParts() {
   const now = new Date();
@@ -110,7 +117,7 @@ export function isPastCalendarDate(year, monthIndex, day) {
   return target < todayMidnight;
 }
 
-export function getDeviceWeekStrip(count = 5) {
+export function getDeviceWeekStrip(count = 5, locale = 'id-ID') {
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   const days = [];
@@ -121,8 +128,8 @@ export function getDeviceWeekStrip(count = 5) {
       dayNumber: dt.getDate(),
       monthIndex: dt.getMonth(),
       year: dt.getFullYear(),
-      label: WEEKDAY_SHORT_ID[dt.getDay()],
-      longLabel: WEEKDAY_LONG_ID[dt.getDay()],
+      label: getWeekdayShort(dt.getDay(), locale),
+      longLabel: getWeekdayLong(dt.getDay(), locale),
       isoKey: toIsoDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate()),
     });
   }

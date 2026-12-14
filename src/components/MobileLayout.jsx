@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'framer-motion';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTasks } from '../context/useTasks';
@@ -6,7 +7,7 @@ import BottomNav from './BottomNav';
 
 export default function MobileLayout({ children }) {
   const { pathname } = useLocation();
-  const { isAddTaskOpen, toastMessage } = useTasks();
+  const { isAddTaskOpen, flushPendingAddTaskToast, toastMessage } = useTasks();
   const hideBottomNav =
     pathname === '/semua-tugas' ||
     pathname.startsWith('/tugas/') ||
@@ -35,7 +36,9 @@ export default function MobileLayout({ children }) {
           {children}
         </main>
         {!hideBottomNav && <BottomNav />}
-        {isAddTaskOpen && <AddTaskSheet />}
+        <AnimatePresence onExitComplete={flushPendingAddTaskToast}>
+          {isAddTaskOpen && <AddTaskSheet key="add-task-sheet" />}
+        </AnimatePresence>
 
         {toastMessage && (
           <div
