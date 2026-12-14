@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import countrysideFullWebp from '../../assets/countryside-full.webp';
 import { useTasks } from '../../context/useTasks';
 import {
+  EASE_SMOOTH,
   FIGMA_EASE_OUT,
   FIGMA_SPRING_QUICK,
   FIGMA_SPRING_SLOW_1250,
@@ -34,13 +35,13 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
   }, [stage, onCompleteSplash]);
 
   const handleContinueFromWelcome = () => {
-    setLayoutDuration(0.6);
+    setCardLayoutTransition(FIGMA_SPRING_SLOW_1250);
     onGoToLogin();
   };
 
   const handleSwitchTab = (nextTab) => {
     if (nextTab === authTab) return;
-    setLayoutDuration(0.4);
+    setCardLayoutTransition(FIGMA_SPRING_QUICK);
     setAuthTab(nextTab);
     setErrors({});
     setFormError('');
@@ -185,7 +186,7 @@ export default function OnboardingFlow({ stage, onCompleteSplash, onGoToLogin })
             key="onboarding-card"
             layout
             initial={{ opacity: 0, y: '100%' }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={{ opacity: 1, y: '0%' }}
             exit={{ opacity: 0, y: '100%' }}
             transition={{
               y: { duration: 0.6, ease: FIGMA_EASE_OUT },

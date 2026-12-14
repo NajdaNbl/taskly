@@ -3,6 +3,9 @@
 // Figma EASE_OUT (cubic ease-out)
 export const FIGMA_EASE_OUT = [0, 0, 0.58, 1];
 
+// Smooth cubic-bezier easing for content & micro-transitions
+export const EASE_SMOOTH = [0.4, 0, 0.2, 1];
+
 // Figma SLOW spring preset (1250.1ms, overdamped / zero bounce)
 export const FIGMA_SPRING_SLOW_1250 = {
   type: 'spring',

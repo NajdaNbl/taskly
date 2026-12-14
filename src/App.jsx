@@ -1,6 +1,7 @@
 import { MotionConfig } from 'framer-motion';
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import ErrorBoundary from './components/ErrorBoundary';
 import MobileLayout from './components/MobileLayout';
 import LoadingScreen from './components/onboarding/LoadingScreen';
 import OnboardingFlow from './components/onboarding/OnboardingFlow';
@@ -61,12 +62,14 @@ function AppContent() {
 
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <TaskProvider>
-        <BrowserRouter>
-          <AppContent />
-        </BrowserRouter>
-      </TaskProvider>
-    </MotionConfig>
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <TaskProvider>
+          <BrowserRouter>
+            <AppContent />
+          </BrowserRouter>
+        </TaskProvider>
+      </MotionConfig>
+    </ErrorBoundary>
   );
 }
